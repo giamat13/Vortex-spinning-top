@@ -1,0 +1,8 @@
+run_*.bin
+run_*.json
+*.log
+*.webm
+__pycache__/
+.playwright-mcp/
+.agent-dashboard/
+*_preview.stl

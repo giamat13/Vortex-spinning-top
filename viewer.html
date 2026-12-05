@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Live 3D view of simulate.py output. URL: viewer.html?run=<out_name>&cmp=<other_run>[&record=1] -->
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>סימולציה</title>
+<style>
+ body{margin:0;background:#111;color:#eee;font-family:Segoe UI,Arial;overflow:hidden}
+ #out{display:block;margin:auto;max-width:100vw;max-height:calc(100vh - 44px)}
+ #bar{height:44px;display:flex;gap:6px;align-items:center;padding:0 10px;background:#222}
+ button{background:#333;color:#eee;border:1px solid #555;border-radius:4px;padding:4px 9px;cursor:pointer}
+ button.on{background:#0a7;border-color:#0c9} #seek{flex:1}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="bar"><button id="play">⏸</button><span>מהירות:</span><span id="speeds"></span>
+<button id="live" class="on">עקוב לייב</button><input id="seek" type="range" min="0" max="1000" value="0"></div>
+<canvas id="out"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+const P = new URLSearchParams(location.search), RUN = P.get('run') || 'run_vortex', CMP = P.get('cmp'), REC = P.has('record');
+const W = REC ? 1920 : innerWidth, H = REC ? 1080 : innerHeight - 44;
+const out = document.getElementById('out'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d2228);
+const cam = new THREE.PerspectiveCamera(35, W / H, 1, 5000); cam.position.set(160, 100, 160);
+const controls = new OrbitControls(cam, out); controls.target.set(0, 12, 0);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a2a1a, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 500 }); scene.add(sun, sun.target);
+// wooden table with a 10 mm grid, so sliding of the tip is visible
+const tc = document.createElement('canvas'); tc.width = tc.height = 2048; const g = tc.getContext('2d');
+g.fillStyle = '#b08455'; g.fillRect(0, 0, 2048, 2048);
+for (let i = 0; i < 400; i++) { g.strokeStyle = `rgba(90,55,25,${Math.random() * 0.15})`; g.lineWidth = 1 + Math.random() * 3; g.beginPath(); const y = Math.random() * 2048; g.moveTo(0, y); g.bezierCurveTo(700, y + 20 * Math.random(), 1400, y - 20 * Math.random(), 2048, y); g.stroke(); }
+g.strokeStyle = 'rgba(40,25,10,0.35)'; g.lineWidth = 2; for (let i = 0; i <= 2048; i += 2048 / 40) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 2048); g.moveTo(0, i); g.lineTo(2048, i); g.stroke(); }
+const tex = new THREE.CanvasTexture(tc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const table = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+const world = new THREE.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);   // simulation frame: z up, mm
+const top = new THREE.Object3D(); world.add(top);
+let L = 10;   // CM -> tip in mm, from the mesh
+const NAME = (await (await fetch(RUN + '.json')).json()).name || 'Vortex';
+document.title = NAME + ' – סימולציה';
+{ const b = await (await fetch((await (await fetch(RUN + '.json')).json()).mesh)).arrayBuffer(); const n = new Uint32Array(b, 0, 1)[0];
+  const pos = new Float32Array(b, 4, n * 9), col = new Uint8Array(b, 4 + n * 36, n * 9);
+  let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col).map(v => Math.pow(v / 255, 2.2)), 3));
+  geo = mergeVertices(geo, 1e-4); geo.computeVertexNormals(); geo.computeBoundingBox(); L = geo.boundingBox.max.z;
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.05 }));
+  m.castShadow = true; top.add(m); }
+const trailMax = 200000, trailPos = new Float32Array(trailMax * 3), trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); trailGeo.setDrawRange(0, 0);
+world.add(new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xff2040 })));
+// data rows: t, x, y, z, qw, qx, qy, qz, spin_rps, tilt_deg
+let D = new Float32Array(0), N = 0, meta = { done: false, touch_deg: 20 }, C = null, cmeta = null;
+async function load() {
+  meta = await (await fetch(RUN + '.json')).json();
+  D = new Float32Array(await (await fetch(RUN + '.bin')).arrayBuffer()); N = Math.floor(D.length / 10);
+  for (let i = 0, k = 0; i < N; i += 4, k++) if (k < trailMax) {
+    const q = new THREE.Quaternion(D[i*10+5], D[i*10+6], D[i*10+7], D[i*10+4]), z = new THREE.Vector3(0, 0, L).applyQuaternion(q);
+    trailPos.set([D[i*10+1]*1000 + z.x, D[i*10+2]*1000 + z.y, 0.05], k * 3); trailGeo.setDrawRange(0, k + 1); }
+  trailGeo.attributes.position.needsUpdate = true;
+  if (CMP) try { cmeta = await (await fetch(CMP + '.json')).json(); C = new Float32Array(await (await fetch(CMP + '.bin')).arrayBuffer()); } catch (e) {}
+}
+await load();
+if (!REC) (async () => { while (!meta.done || (cmeta && !cmeta.done)) { await new Promise(r => setTimeout(r, 1000)); try { await load(); } catch (e) {} } })();
+const tEnd = () => N ? D[(N - 1) * 10] : 0;
+function idx(t) { let lo = 0, hi = N - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D[m * 10] <= t) lo = m; else hi = m; } return lo; }
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function state(t) {
+  if (!N) return null; t = Math.min(Math.max(t, 0), tEnd()); const i = idx(t), j = Math.min(i + 1, N - 1);
+  const a = i * 10, b = j * 10, f = j > i ? (t - D[a]) / (D[b] - D[a]) : 0, lerp = k => D[a + k] + (D[b + k] - D[a + k]) * f;
+  qa.set(D[a+5], D[a+6], D[a+7], D[a+4]); qb.set(D[b+5], D[b+6], D[b+7], D[b+4]); qa.slerp(qb, f);
+  return { t, x: lerp(1), y: lerp(2), z: lerp(3), q: qa.clone(), spin: lerp(8), tilt: lerp(9) };
+}
+function curve(A, k, T, mx, gx, gy, gw, gh, color, dash) {
+  const n = Math.floor(A.length / 10); if (!n) return; const sc = H / 1080;
+  ctx.strokeStyle = color; ctx.setLineDash(dash ? [6 * sc, 5 * sc] : []); ctx.beginPath(); const st = Math.max(1, Math.floor(n / 800));
+  for (let i = 0; i < n; i += st) { const px = gx + A[i*10] / T * gw, py = gy + gh - Math.min(A[i*10+k] / mx, 1) * (gh - 30 * sc) - 5 * sc; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function hud(s, speed, label) {
+  ctx.save(); ctx.direction = 'rtl'; const sc = H / 1080;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W - 500 * sc, 20 * sc, 480 * sc, 240 * sc);
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${40 * sc}px Segoe UI`; ctx.textAlign = 'right';
+  ctx.fillText(`${NAME} – ${s.t.toFixed(2)} שנ׳`, W - 40 * sc, 70 * sc);
+  ctx.font = `${30 * sc}px Segoe UI`;
+  ctx.fillText(`סיבוב: ${s.spin.toFixed(1)} סיבובים/שנ׳ (${Math.round(s.spin * 60)} RPM)`, W - 40 * sc, 115 * sc);
+  ctx.fillText(`הטיה: ${s.tilt.toFixed(1)}°   (נוגע בשולחן ב-${meta.touch_deg.toFixed(1)}°)`, W - 40 * sc, 155 * sc);
+  ctx.fillStyle = '#7fd'; ctx.fillText(label || (speed === 1 ? 'זמן אמיתי' : `מהירות ×${speed}`), W - 40 * sc, 200 * sc);
+  if (!meta.done && !REC) { ctx.fillStyle = '#fc6'; ctx.fillText(`הסימולציה רצה... חושבו ${tEnd().toFixed(1)} שנ׳`, W - 40 * sc, 240 * sc); }
+  else if (meta.done) { ctx.fillStyle = '#fc6'; ctx.fillText(`נפל אחרי ${tEnd().toFixed(1)} שנ׳`, W - 40 * sc, 240 * sc); }
+  const gx = 20 * sc, gy = H - 240 * sc, gw = 600 * sc, gh = 210 * sc;
+  const T = Math.max(tEnd(), C ? C[C.length - 10] : 0, 1), S0 = Math.max(D[8] || 1, C ? C[8] : 0, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(gx, gy, gw, gh); ctx.lineWidth = 2 * sc;
+  if (C) curve(C, 8, T, S0, gx, gy, gw, gh, '#aaa', true);
+  curve(D, 8, T, S0, gx, gy, gw, gh, '#3e9'); curve(D, 9, T, meta.touch_deg, gx, gy, gw, gh, '#fa3');
+  ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(gx + s.t / T * gw, gy); ctx.lineTo(gx + s.t / T * gw, gy + gh); ctx.stroke();
+  ctx.font = `${20 * sc}px Segoe UI`; ctx.textAlign = 'left'; ctx.direction = 'ltr';
+  ctx.fillStyle = '#3e9'; ctx.fillText(NAME + ' spin', gx + 8 * sc, gy + 22 * sc); ctx.fillStyle = '#fa3'; ctx.fillText('tilt', gx + 250 * sc, gy + 22 * sc);
+  if (C) { ctx.fillStyle = '#aaa'; ctx.fillText((cmeta && cmeta.name || 'compare') + ' spin', gx + 300 * sc, gy + 22 * sc); }
+  ctx.fillStyle = '#ccc'; ctx.fillText(`0 – ${T.toFixed(0)} s`, gx + gw - 90 * sc, gy + 22 * sc);
+  ctx.restore();
+}
+const camOff = new THREE.Vector3();
+function draw(s, speed, label, recCam) {
+  if (!s) return;
+  top.position.set(s.x * 1000, s.y * 1000, s.z * 1000); top.quaternion.copy(s.q);
+  const tgt = new THREE.Vector3(s.x * 1000, s.z * 1000, -s.y * 1000);   // simulation -> three.js axes
+  camOff.subVectors(cam.position, controls.target);
+  if (recCam !== undefined) { const a = 0.6 + recCam * 0.02; camOff.set(Math.cos(a) * 180, 90, Math.sin(a) * 180); }
+  controls.target.lerp(tgt, 0.2); cam.position.copy(controls.target).add(camOff); controls.update();
+  sun.position.copy(controls.target).add(new THREE.Vector3(80, 200, 60)); sun.target.position.copy(controls.target);
+  renderer.render(scene, cam); ctx.drawImage(renderer.domElement, 0, 0); hud(s, speed, label);
+}
+if (!REC) {
+  let tp = 0, speed = 1, playing = true, follow = true, last = performance.now();
+  const sp = document.getElementById('speeds');
+  for (const v of [0.05, 0.1, 0.25, 1, 5, 20]) { const b = document.createElement('button'); b.textContent = '×' + v; b.onclick = () => { speed = v; [...sp.children].forEach(c => c.classList.toggle('on', c === b)); }; if (v === 1) b.classList.add('on'); sp.appendChild(b); }
+  play.onclick = () => { playing = !playing; play.textContent = playing ? '⏸' : '▶'; };
+  live.onclick = () => { follow = !follow; live.classList.toggle('on', follow); };
+  seek.oninput = () => { tp = seek.value / 1000 * tEnd(); follow = false; live.classList.remove('on'); };
+  (function loop(now) { const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (playing) tp += dt * speed; if (follow && !meta.done) tp = Math.max(tp, tEnd() - 0.5); tp = Math.min(tp, tEnd());
+    if (document.activeElement !== seek) seek.value = tEnd() ? tp / tEnd() * 1000 : 0;
+    draw(state(tp), speed); requestAnimationFrame(loop); })(performance.now());
+} else (async () => {   // 60 fps recording: slow-motion launch, time-lapse middle, slow-motion fall
+  document.getElementById('bar').style.display = 'none';
+  const T = tEnd(), fps = 60, mid = (T - 5.5) / 20;
+  const segs = [[0, 1.5, 0.1, 'הטלה – הילוך איטי ×0.1'], [1.5, T - 4, mid, `הילוך מהיר ×${mid.toFixed(1)}`], [T - 4, T, 0.25, 'סוף – הילוך איטי ×0.25'], [T, T + 0.5, 0.25, 'השוליים נגעו בשולחן – נפל']];
+  const rec = new MediaRecorder(out.captureStream(fps), { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 40e6 }), chunks = [];
+  rec.ondataavailable = e => chunks.push(e.data); rec.start(1000);
+  let frame = 0; const t0 = performance.now();
+  for (const [a, b, speed, label] of segs) for (let t = a; t < b; t += speed / fps) {
+    draw(state(t), speed, label, frame / fps); frame++;
+    await new Promise(r => setTimeout(r, Math.max(0, t0 + frame * 1000 / fps - performance.now())));
+  }
+  rec.stop(); await new Promise(r => rec.onstop = r);
+  await fetch(`save?name=${RUN}.webm`, { method: 'POST', body: new Blob(chunks, { type: 'video/webm' }) }); document.title = 'DONE';
+})();
+</script></body></html>

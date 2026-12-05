@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 from scipy.optimize import differential_evolution
 
-VERSION = 'pre2-V1'
+VERSION = 'pre3-V1'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -30,17 +30,33 @@ FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s
 
 
 def profile(R, w, h, zr, fr=0.45, web_t=ARM_T):
-    """Axisymmetric part: ring (R outer radius, w width, h height, zr bottom, fr edge rounding as a
-    fraction of min(w, h)), web of thickness web_t (or a small hub when ARMS), stem, tip."""
+    """Axisymmetric part. The disc and ring sit on a cone that rises at MIN_TOUCH from the tip, so
+    everything is as low as the table clearance allows. zr: lift of that cone above the apex.
+    R outer radius, w ring width, h ring height at its inner edge (the top is flat), fr edge
+    rounding as a fraction of min(w, outer height), web_t disc thickness (or a hub when ARMS)."""
     zc = R_STEM / np.tan(np.radians(TIP_HALF_ANGLE))
-    f = max(1.0, fr * min(w, h))                            # rounded ring edges (>= 1 mm)
-    ring = box(R - w + f, zr + f, R - f, zr + h - f).buffer(f, 32)
-    hub = box(0, zr, HUB_R if ARMS else R - w + 1, zr + (ARM_T if ARMS else web_t))   # hub, or the full solid web
-    ztop = zr + h + GRIP
-    stem = box(0, zc - 0.01, R_STEM, ztop - 0.6).union(box(0, ztop - 1, R_STEM - 0.6, ztop))  # chamfered flat end
-    cone = Polygon([(0, 0), (R_STEM, zc), (0, zc)])
-    core = unary_union([hub, stem, cone]).buffer(1.0, 16).buffer(-1.0, 16).union(cone)  # 1 mm fillets
+    # underside: flat at the top of the tip cone (so the tip sticks out), then rising along the
+    # MIN_TOUCH line from the apex; zr lifts it a little if rounding pokes below the line
+    cone_z = lambda r: zr + np.maximum(zc, np.asarray(r) * np.tan(np.radians(MIN_TOUCH)))
+    Ri = R - w; ztop = float(cone_z(Ri)) + h
+    rr = np.linspace(Ri, R, 40)
+    ring = Polygon([*zip(rr, cone_z(rr)), (R, ztop), (Ri, ztop)])
+    f = max(1.0, fr * min(w, ztop - float(cone_z(R))))
+    ring = ring.buffer(-f, 32).buffer(f, 32)                 # round all corners, stays inside the cone
+    r_web = HUB_R if ARMS else Ri + 1
+    rw = np.linspace(0, r_web, 60)
+    web = Polygon([*zip(rw, cone_z(rw)), *zip(rw[::-1], cone_z(rw[::-1]) + web_t)])
+    zt = ztop + GRIP
+    stem = box(0, zc - 0.01, R_STEM, zt - 0.6).union(box(0, zt - 1, R_STEM - 0.6, zt))  # chamfered flat end
+    tip = Polygon([(0, 0), (R_STEM, zc), (0, zc)])
+    core = unary_union([web, stem, tip]).buffer(1.0, 16).buffer(-1.0, 16).union(tip)  # 1 mm fillets
     return unary_union([core, ring]).intersection(box(0, 0, 200, 200))
+
+
+def ring_heights(R, w, h):
+    """Outer-wall height and inner-wall height of the ring (before subtracting the disc), for air drag."""
+    zc = R_STEM / np.tan(np.radians(TIP_HALF_ANGLE)); t = np.tan(np.radians(MIN_TOUCH))
+    return h - (max(zc, R * t) - max(zc, (R - w) * t)), h
 
 
 def arm_geometry(R, w):
@@ -75,10 +91,11 @@ def mass_props(p, step=0.1):
 
 def air_k(R, w, h, web_t=ARM_T):
     """Laminar air torque k * w^1.5: von Karman disc over the full radius (conservative, both faces)
-    + skin friction on the ring's outer side and on the part of its inner side the web leaves exposed."""
-    h_in = h if ARMS else max(h - web_t, 0.0)
-    R, Ri, h, h_in = R * 1e-3, (R - w) * 1e-3, h * 1e-3, h_in * 1e-3
-    return RHO_AIR * np.sqrt(NU) * (1.935 * R**4 + 2.354 * (R**3 * h + Ri**3 * h_in))
+    + skin friction on the ring's outer wall and on the part of its inner wall above the disc."""
+    h_out, h_in = ring_heights(R, w, h)
+    h_in = h_in if ARMS else max(h_in - web_t, 0.0)
+    R, Ri, h_out, h_in = R * 1e-3, (R - w) * 1e-3, h_out * 1e-3, h_in * 1e-3
+    return RHO_AIR * np.sqrt(NU) * (1.935 * R**4 + 2.354 * (R**3 * h_out + Ri**3 * h_in))
 
 
 def pivot_torque(m, mu=0.3, E_table=12e9, nu_table=0.3):
@@ -107,13 +124,13 @@ def touch_deg(p):
 
 def evaluate(x, step=0.15):
     R, w, h, fr, web_t = (*x, 0.45, ARM_T)[:5] if len(x) == 3 else x
-    if w > R - 12 or web_t > h:         # leave room for the hub; the web stays inside the ring height
+    if w > R - 12 or web_t > h or ring_heights(R, w, h)[0] < 2.5:   # room for hub; web inside ring; outer wall >= 2.5 mm
         return None
-    zr = 0.5
-    while True:                         # lowest ring that still keeps MIN_TOUCH
+    zr = 0.0
+    while True:                         # lowest cone lift that still keeps MIN_TOUCH (fillets may poke below it)
         p = profile(R, w, h, zr, fr, web_t)
         if touch_deg(p) >= MIN_TOUCH or zr > 40: break
-        zr += 0.25
+        zr += 0.1
     dm, r, z = mass_props(p, step)
     ma, I3a, za, k_arm = arms_props(R, w, zr)
     m = dm.sum() + ma; zg = ((dm * z).sum() + ma * za * 1e-3) / m

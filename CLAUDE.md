@@ -5,3 +5,4 @@
 - Goal of Vortex: the longest possible spin time without falling. PLA only, spun by fingers.
 - Open source, MIT license, author GIAMAT13.
 - Versions are named `preN-VM` (for example pre1-V1, then pre2-V1). Never raise the V number yourself; it goes up only after the user approves a real print. Each new attempt raises N. Keep `VERSION` in design.py, the file names and the README versions table in sync.
+- A committed preN is frozen: never change it or give new files/runs its name. Anything new (even a re-check of the same shape under a fixed model) belongs to the version in progress (preN+1).

@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 from scipy.optimize import differential_evolution
 
-VERSION = 'pre1-V1'
+VERSION = 'pre2-V1'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -29,12 +29,13 @@ MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
 
 
-def profile(R, w, h, zr):
-    """Axisymmetric part: ring (R outer radius, w width, h height, zr bottom), hub, stem, tip."""
+def profile(R, w, h, zr, fr=0.45, web_t=ARM_T):
+    """Axisymmetric part: ring (R outer radius, w width, h height, zr bottom, fr edge rounding as a
+    fraction of min(w, h)), web of thickness web_t (or a small hub when ARMS), stem, tip."""
     zc = R_STEM / np.tan(np.radians(TIP_HALF_ANGLE))
-    f = 0.45 * min(w, h)                                    # well-rounded ring edges
+    f = max(1.0, fr * min(w, h))                            # rounded ring edges (>= 1 mm)
     ring = box(R - w + f, zr + f, R - f, zr + h - f).buffer(f, 32)
-    hub = box(0, zr, HUB_R if ARMS else R - w + 1, zr + ARM_T)   # hub, or the full solid web
+    hub = box(0, zr, HUB_R if ARMS else R - w + 1, zr + (ARM_T if ARMS else web_t))   # hub, or the full solid web
     ztop = zr + h + GRIP
     stem = box(0, zc - 0.01, R_STEM, ztop - 0.6).union(box(0, ztop - 1, R_STEM - 0.6, ztop))  # chamfered flat end
     cone = Polygon([(0, 0), (R_STEM, zc), (0, zc)])
@@ -72,11 +73,12 @@ def mass_props(p, step=0.1):
     return dm, r, z
 
 
-def air_k(R, w, h):
+def air_k(R, w, h, web_t=ARM_T):
     """Laminar air torque k * w^1.5: von Karman disc over the full radius (conservative, both faces)
-    + skin friction on the ring's outer and inner sides."""
-    R, Ri, h = R * 1e-3, (R - w) * 1e-3, h * 1e-3
-    return RHO_AIR * np.sqrt(NU) * (1.935 * R**4 + 2.354 * (R**3 + (Ri**3 if ARMS else 0)) * h)
+    + skin friction on the ring's outer side and on the part of its inner side the web leaves exposed."""
+    h_in = h if ARMS else max(h - web_t, 0.0)
+    R, Ri, h, h_in = R * 1e-3, (R - w) * 1e-3, h * 1e-3, h_in * 1e-3
+    return RHO_AIR * np.sqrt(NU) * (1.935 * R**4 + 2.354 * (R**3 * h + Ri**3 * h_in))
 
 
 def pivot_torque(m, mu=0.3, E_table=12e9, nu_table=0.3):
@@ -104,12 +106,12 @@ def touch_deg(p):
 
 
 def evaluate(x, step=0.15):
-    R, w, h = x
-    if w > R - 12:                      # leave room for the hub and the arms
+    R, w, h, fr, web_t = (*x, 0.45, ARM_T)[:5] if len(x) == 3 else x
+    if w > R - 12 or web_t > h:         # leave room for the hub; the web stays inside the ring height
         return None
     zr = 0.5
     while True:                         # lowest ring that still keeps MIN_TOUCH
-        p = profile(R, w, h, zr)
+        p = profile(R, w, h, zr, fr, web_t)
         if touch_deg(p) >= MIN_TOUCH or zr > 40: break
         zr += 0.25
     dm, r, z = mass_props(p, step)
@@ -117,7 +119,7 @@ def evaluate(x, step=0.15):
     m = dm.sum() + ma; zg = ((dm * z).sum() + ma * za * 1e-3) / m
     I3 = (dm * r**2).sum() + I3a
     I1 = (dm * (r**2 / 2 + (z - zg) ** 2)).sum() + I3a / 2 + ma * (za * 1e-3 - zg) ** 2
-    d = dict(R=R, w=w, h=h, zr=zr, m=m, I1=I1, I3=I3, l=zg, k_air=air_k(R, w, h), k_arm=k_arm, touch=touch_deg(p))
+    d = dict(R=R, w=w, h=h, fr=fr, web_t=web_t, zr=zr, m=m, I1=I1, I3=I3, l=zg, k_air=air_k(R, w, h, web_t), k_arm=k_arm, touch=touch_deg(p))
     d['t'], d['w0'], d['wc'] = spin_time(d)
     d['p'] = p
     return d
@@ -184,24 +186,32 @@ def export_3mf(mesh, path):
         z.writestr('Metadata/model_settings.config', cfg)
 
 
-if __name__ == '__main__':
-    res = differential_evolution(lambda x: -(evaluate(x) or {'t': -1})['t'],
-                                 bounds=[(25, MAX_R), (3, 25), (3, 25)], seed=1, maxiter=40, popsize=12, tol=1e-4, polish=False)
-    d = evaluate(res.x, step=0.05)
+def finalize(x, name, prefix, threemf=None):
+    """Exact props from the final mesh; writes <prefix>_props.json, _mesh.bin, _preview.stl and the 3MF."""
+    d = evaluate(x, step=0.05)
     mesh = build_mesh(d)
     assert mesh.is_watertight, 'mesh not watertight'
-    # exact mass properties from the final mesh (mm -> m), replacing the strip approximation
     mp = mesh.copy(); mp.apply_scale(1e-3); mp.density = RHO
     I = mp.moment_inertia
     d.update(m=mp.mass, l=mp.center_mass[2], I1=(I[0, 0] + I[1, 1]) / 2, I3=I[2, 2])
     d['t'], d['w0'], d['wc'] = spin_time(d)
     d.pop('p')
-    print(json.dumps({k: round(float(v), 9) for k, v in d.items()}, indent=1))
+    print(name, json.dumps({k: round(float(v), 9) for k, v in d.items()}, indent=1))
     print('mesh: %d faces, %.1f g, %.1f x %.1f mm' % (len(mesh.faces), d['m'] * 1e3, mesh.extents[0], mesh.extents[2]))
-    mesh_file = f'vortex_{VERSION}_mesh.bin'
-    json.dump({**{k: float(v) for k, v in d.items()}, 'name': NAME, 'mesh': mesh_file}, open(f'vortex_{VERSION}_props.json', 'w'), indent=1)
-    mesh.export(f'vortex_{VERSION}_preview.stl')
+    mesh_file = f'{prefix}_mesh.bin'
+    json.dump({**{k: float(v) for k, v in d.items()}, 'name': name, 'mesh': mesh_file}, open(f'{prefix}_props.json', 'w'), indent=1)
+    mesh.export(f'{prefix}_preview.stl')
     export_view_mesh(mesh, d['l'] * 1e3, mesh_file)
-    mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))   # print: stem on bed, tip up
-    mesh.apply_translation([0, 0, -mesh.bounds[0, 2]])
-    export_3mf(mesh, f'Vortex_{VERSION}.3mf')
+    if threemf:
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))   # print: stem on bed, tip up
+        mesh.apply_translation([0, 0, -mesh.bounds[0, 2]])
+        export_3mf(mesh, threemf)
+    return d
+
+
+if __name__ == '__main__':
+    # R, w, h, edge rounding fraction, web thickness (>= 1.6 mm: 8 layers, stiff enough for a 30 mm disc)
+    bounds = [(25, MAX_R), (3, 25), (3, 25), (0.15, 0.48), (1.6, 25)]
+    res = differential_evolution(lambda x: -(evaluate(x) or {'t': -1})['t'], bounds=bounds,
+                                 seed=1, maxiter=80, popsize=15, tol=1e-5, polish=False)
+    finalize(res.x, NAME, f'vortex_{VERSION}', f'Vortex_{VERSION}.3mf')

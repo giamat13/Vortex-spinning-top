@@ -4,7 +4,7 @@ Rigid body with a spherical tip, unilateral contact (normal force from the conta
 regularised Coulomb sliding friction, pivot (spin) friction over the Hertz patch, rolling resistance
 and laminar air drag. Stops when the rim touches the table.
 
-Usage: python simulate.py <props.json | old> <out_name> [spin_rps]   (use out_name run_<something>)
+Usage: python simulate.py <props.json | old> <out_name> [spin_rps|-] [tilt0_deg v0_m_s]   (use out_name run_<something>)
 Writes <out_name>.bin (rows: t, x, y, z, qw, qx, qy, qz, spin_rps, tilt_deg) and <out_name>.json
 while running, so viewer.html can follow it live.
 """
@@ -77,5 +77,7 @@ def run(d, out, spin_rps=None, mu=0.3, c_rr=0.003, tilt0=4.0, v0=0.03, tmax=1800
 
 if __name__ == '__main__':
     d = OLD if sys.argv[1] == 'old' else json.load(open(sys.argv[1]))
-    r = run(d, sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else None)
+    spin = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != '-' else None
+    kw = dict(tilt0=float(sys.argv[4]), v0=float(sys.argv[5])) if len(sys.argv) > 5 else {}
+    r = run(d, sys.argv[2], spin, **kw)
     print('%s: launched at %.1f rev/s, fell after %.1f s (at %.1f rev/s)' % (sys.argv[2], r['w0_rps'], r['t'], r['fall_rps']))

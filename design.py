@@ -11,7 +11,7 @@ import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-VERSION = 'V1'
+VERSION = 'pre1-V2'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -24,6 +24,8 @@ MIN_TOUCH = 12.0             # deg, least tilt at which the body may touch the t
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
 AIR_SCALE, PIVOT_SCALE = 0.644, 3.113   # calibrated by calibrate.py on two real prints (old top 142 s, V1 155 s): air drag and tip friction multipliers
+# a real print vs the ideal solid (V1 from its G-code, printcheck.py): heavier from over-extrusion, and off-axis from the seam and layers
+PRINT = dict(m=1.087, I1=1.061, I3=1.051, l=0.980, e=87e-6)
 EDGE_R, FILLET_R, MIN_T = 0.75, 1.0, 1.6   # edge rounding, inner fillets, thinnest wall (mm)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
@@ -102,6 +104,11 @@ def touch_deg(p, r_stem):
     xy = np.array(p.exterior.coords)
     sel = xy[:, 0] > r_stem + 1
     return np.degrees(np.arctan2(xy[sel, 1], xy[sel, 0])).min()
+
+
+def as_printed(d):
+    """The same top as it comes off the printer (PRINT factors measured on V1): used for the evolution reward."""
+    return dict(d, m=d['m'] * PRINT['m'], I1=d['I1'] * PRINT['I1'], I3=d['I3'] * PRINT['I3'], l=d['l'] * PRINT['l'], e=PRINT['e'])
 
 
 def evaluate(g, step=0.15):

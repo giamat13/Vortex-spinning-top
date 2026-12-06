@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Live view of evolve.py: reads evo_<version>.json every 3 s. URL: evolution.html[?v=V1] -->
+<!-- Live view of evolve.py: reads evo_<version>.json every 3 s. URL: evolution.html[?v=pre1-V2] -->
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><title>Vortex evolution</title>
 <style>
 body{margin:0;background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif}
@@ -12,12 +12,12 @@ canvas{width:100%;height:360px;display:block} table{width:100%;border-collapse:c
 <h1>Vortex <span id="ver"></span>: אבולוציה חיה</h1>
 <div class="card stats" id="stats"></div>
 <div class="card"><div>התקדמות: זמן סיבוב ממוצע (שניות) לפי מספר ניסיונות</div><canvas id="chart"></canvas>
-<div class="muted">קו: האלוף עד עכשיו · נקודות: הטוב בכל דור · מקווקו: pre3</div></div>
+<div class="muted">קו: האלוף עד עכשיו · נקודות: הטוב בכל דור · מקווקו: V1</div></div>
 <div class="card"><div>חתך הסביבון (קצה למטה)</div><canvas id="shape"></canvas>
-<div class="muted">מלא: האלוף · קווים דקים: הדור הנוכחי · מקווקו: pre3</div></div>
+<div class="muted">מלא: האלוף · קווים דקים: הדור הנוכחי · מקווקו: V1</div></div>
 <div class="card" style="grid-column:1/-1"><table id="launch"></table></div>
 </main><script>
-const V = new URLSearchParams(location.search).get('v') || 'V1', $ = id => document.getElementById(id);
+const V = new URLSearchParams(location.search).get('v') || 'pre1-V2', $ = id => document.getElementById(id);
 $('ver').textContent = V;
 function ctx(c) { const r = devicePixelRatio, w = c.clientWidth, h = c.clientHeight; c.width = w * r; c.height = h * r;
   const g = c.getContext('2d'); g.scale(r, r); g.clearRect(0, 0, w, h); return [g, w, h]; }
@@ -49,12 +49,12 @@ async function tick() {
   try {
     const S = await (await fetch(`evo_${V}.json`)).json(), b = S.best, el = S.hist.length ? S.hist[S.hist.length - 1][1] : 0;
     const gain = (100 * (b.reward / S.baseline.mean - 1)).toFixed(1), R = Math.max(...b.outline.map(p => p[0]));
-    $('stats').innerHTML = [['האלוף', b.reward.toFixed(1) + ' ש׳'], ['מול pre3', (gain > 0 ? '+' : '') + gain + '%'],
+    $('stats').innerHTML = [['האלוף', b.reward.toFixed(1) + ' ש׳'], ['מול V1', (gain > 0 ? '+' : '') + gain + '%'],
       ['דור', S.gen.toLocaleString()], ['ניסיונות', S.evals.toLocaleString()], ['זמן ריצה', `${Math.floor(el / 3600)}:${String(Math.floor(el / 60) % 60).padStart(2, '0')}`],
       ['התחלה מחדש', `${S.restart} (אוכלוסייה ${S.pop})`], ['משקל', b.m + ' ג׳'], ['קוטר', (2 * R).toFixed(1) + ' מ״מ'],
       ['זווית נגיעה', b.touch + '°'], ['עד', S.end.slice(11)]].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
     const L = ['עדין 3°', 'רגיל 4°', 'חזק 8°', 'סיבוב חלש 5°'];
-    $('launch').innerHTML = '<tr><td>הטלה</td><td>האלוף (ש׳)</td><td>pre3 (ש׳)</td></tr>' +
+    $('launch').innerHTML = '<tr><td>הטלה</td><td>האלוף (ש׳)</td><td>V1 (ש׳)</td></tr>' +
       L.map((n, i) => `<tr><td>${n}</td><td>${b.times[i]}</td><td>${S.baseline.times[i]}</td></tr>`).join('') +
       (S.final ? `<tr><td>סופי (מודל מדויק מהרשת)</td><td>${S.final.times.map(t => t.toFixed(1)).join(' · ')}</td><td></td></tr>` : '');
     chart(S); shape(S);

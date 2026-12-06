@@ -23,7 +23,7 @@ GRIP = 13.0                  # free stem above the highest point of the body, fo
 MIN_TOUCH = 12.0             # deg, least tilt at which the body may touch the table (margin over an 8 deg hard launch)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
-AIR_SCALE, PIVOT_SCALE = 0.681, 2.703   # calibrated by calibrate.py on two real prints (old top 142 s, V1 165 s): air drag and tip friction multipliers
+AIR_SCALE, PIVOT_SCALE = 0.644, 3.113   # calibrated by calibrate.py on two real prints (old top 142 s, V1 155 s): air drag and tip friction multipliers
 EDGE_R, FILLET_R, MIN_T = 0.75, 1.0, 1.6   # edge rounding, inner fillets, thinnest wall (mm)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses

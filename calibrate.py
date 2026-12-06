@@ -2,7 +2,7 @@
 
 Data: spin times measured by hand with a finger launch (normal launch, wooden table).
   old top  (first top, perfectly modelled as an ideal body): 2:22 = 142 s
-  Vortex V1 (as printed: mass and balance from the G-code):  2:45 = 165 s
+  Vortex V1 (as printed: mass and balance from the G-code):  2:35 = 155 s
 Run: python calibrate.py   -> prints AIR_SCALE and PIVOT_SCALE to put in design.py
 """
 import json, os
@@ -12,7 +12,7 @@ import design
 from simulate import OLD, spin_test
 from printcheck import printed_props
 
-REAL = {'old': 142.0, 'V1': 165.0}
+REAL = {'old': 142.0, 'V1': 155.0}
 CACHE = 'vortex_V1_printed_props.json'
 
 

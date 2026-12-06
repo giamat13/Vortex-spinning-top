@@ -9,10 +9,10 @@ Current version: **V1**, the first shape found by evolution, printed and tested.
 
 | | Vortex V1 |
 |---|---|
-| **Measured spin time (real print, P1S, finger launch, wooden table)** | **2:45 (165 s)** |
-| Simulated, as printed (weight and balance from the G-code), calibrated model | 165 s; 173 s for an ideal perfectly balanced top |
-| Hard launch (8° tilt, sideways push) | 112 s; tilts to 9.2° at most, so the rim never touches |
-| 30 different launches (2° to 10° tilt, pushes, weak twists) | 123 s on average, 30 s at worst (a launch with a 10° tilt and a push can end early) |
+| **Measured spin time (real print, P1S, finger launch, wooden table)** | **2:35 (155 s)** |
+| Simulated, as printed (weight and balance from the G-code), calibrated model | 155 s; 170 s for an ideal perfectly balanced top |
+| Hard launch (8° tilt, sideways push) | 97 s; tilts to 9.2° at most, so the rim never touches |
+| 30 different launches (2° to 10° tilt, pushes, weak twists) | 114 s on average, 34 s at worst (a launch with a 10° tilt and a push can end early) |
 | Diameter × height | 62.6 × 27.9 mm |
 | Mass (PLA, 100 % infill) | 21.5 g designed, 23.4 g as printed |
 | Launch speed (finger twist) | 15.5 rev/s |
@@ -20,7 +20,7 @@ Current version: **V1**, the first shape found by evolution, printed and tested.
 
 ## Print it
 
-Open `Vortex_V1.3mf` in Bambu Studio (choose "Open as project"). It works on any printer: it has no printer inside, so choose your own printer and PLA filament, and the print settings stay with the model:
+Open `Vortex_V1_parts.3mf` in Bambu Studio (choose "Open as project"). It is one object with three parts (stem, disc, rim) so each can get its own colour; `Vortex_V1.3mf` is the same top as one part, the one that was timed. Neither has letters. It works on any printer: it has no printer inside, so choose your own printer and PLA filament, and the print settings stay with the model:
 
 - Layer height: **0.24 mm**. `printcheck.py` rebuilds the printed top from the G-code; of 0.08 to 0.24 mm, this layer height printed the best-balanced top.
 - Infill: **100 %**, concentric. The spin time depends on a heavy rim, and round paths spread the mass evenly around the axis.
@@ -34,7 +34,7 @@ Open `Vortex_V1.3mf` in Bambu Studio (choose "Open as project"). It works on any
 Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.24 and the supports are on. OrcaSlicer and PrusaSlicer were not tested.
 
 `python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
-With the calibrated model that check gives 165 s, which is what the real print spun.
+With the calibrated model that check gives 155 s, which is what the real print spun.
 
 ## How the design was made
 
@@ -94,12 +94,12 @@ The model has two uncertain numbers: how much air drag the top really has, and h
 | Top | Real | Model |
 |---|---|---|
 | the first top, ideal body | 2:22 (142 s) | 142 s |
-| Vortex V1, as printed | 2:45 (165 s) | 165 s |
+| Vortex V1, as printed | 2:35 (155 s) | 155 s |
 
-The fit multiplies the air drag by 0.68 and the tip friction by 2.7 (`AIR_SCALE`, `PIVOT_SCALE` in `design.py`). Before it, the model gave 123 s for the first top (too low) and 202 s for V1 (too high).
+The fit multiplies the air drag by 0.64 and the tip friction by 3.1 (`AIR_SCALE`, `PIVOT_SCALE` in `design.py`). Before it, the model gave 123 s for the first top (too low) and 202 s for V1 (too high).
 Every later print should be added to `calibrate.py`, so the model gets more exact.
 
-Check that was not used in the fit: a worse launch of V1 spun 2:15 (135 s). The model gives 112 s to 165 s for V1 depending on the launch (a weak twist gives about 132 s), so this is inside its range.
+Check that was not used in the fit: a worse launch of V1 spun 2:15 (135 s). The model gives 97 s to 157 s for V1 depending on the launch (a weak twist gives 136 s), so this is inside its range.
 
 ## Limits of the model
 
@@ -118,7 +118,14 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre1-V1 | 188.6 s simulated (175.0 s under the pre2 model) | first optimised design |
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
-| V1 | **165 s measured** (2:45, real print on a P1S); the model was calibrated to it (165 s as printed, 173 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
+| V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
+| pre1-V2 | same as V1 (letters fill their cuts, nothing is removed) | dreidel versions NGHP and NGHSH, letters as a separate part for colour; not printed |
+
+### Dreidel versions (pre1-V2, not printed)
+
+`Vortex_pre1-V2_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_pre1-V2_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
+To disturb the spin as little as possible, the letters are a separate part that fills the cut exactly: the top is the same solid as V1 (same mass, same inertia), and only the colour can change. The four letters have equal volume, so they put no centre of mass off the axis. They were not printed: they are close enough to V1 that a print would add little.
+The `store/` folder has the MakerWorld page text, pictures and the files.
 
 ## License
 

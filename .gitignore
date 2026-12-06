@@ -7,3 +7,4 @@ __pycache__/
 .agent-dashboard/
 *_preview.stl
 *.tmp
+store/files/

@@ -204,20 +204,21 @@ def bambu_preset(kind, name):
     return out
 
 
-def bambu_project(path):
+def bambu_project(path, presets=None):
     """Turn the plain 3MF into a full Bambu Studio project (printer, filament, process, plate) with
-    the Bambu Studio command line. Skipped when Bambu Studio is not installed."""
+    the Bambu Studio command line (presets: other machine/process/filament names; default P1S). Skipped when Bambu Studio is not installed."""
     if not (os.path.exists(BAMBU_EXE) and os.path.isdir(BAMBU_SYS)):
         print('Bambu Studio not found: the 3MF keeps only its per-object settings'); return False
     with tempfile.TemporaryDirectory() as tmp:
         files = {}
-        for kind, name in BAMBU_PRESETS.items():
+        for kind, name in (presets or BAMBU_PRESETS).items():
             d = bambu_preset(kind, name)
             if kind == 'process': d.update(BAMBU_PROCESS)
             files[kind] = os.path.join(tmp, kind + '.json'); json.dump(d, open(files[kind], 'w', encoding='utf-8'))
+        n_ext = len(json.load(open(files['machine'], encoding='utf-8')).get('nozzle_diameter', [0]))   # dual-nozzle printers (H2D...) want one filament per extruder
         out = os.path.join(tmp, 'project.3mf')
         subprocess.run([BAMBU_EXE, '--load-settings', f"{files['machine']};{files['process']}",
-                        '--load-filaments', files['filament'], '--export-3mf', out, os.path.abspath(path)], timeout=300, check=True, cwd=tmp)   # cwd: its result.json stays in tmp
+                        '--load-filaments', ';'.join([files['filament']] * n_ext), '--export-3mf', out, os.path.abspath(path)], timeout=300, check=True, cwd=tmp)   # cwd: its result.json stays in tmp
         with zipfile.ZipFile(out) as zi, zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as zo:
             for it in zi.infolist():
                 data = zi.read(it.filename)

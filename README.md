@@ -119,11 +119,10 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
-| pre1-V2 | same as V1 (letters fill their cuts, nothing is removed) | dreidel versions NGHP and NGHSH, letters as a separate part for colour; not printed |
 
-### Dreidel versions (pre1-V2, not printed)
+### Dreidel versions (part of V1, not printed)
 
-`Vortex_pre1-V2_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_pre1-V2_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
+`Vortex_V1_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_V1_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
 To disturb the spin as little as possible, the letters are a separate part that fills the cut exactly: the top is the same solid as V1 (same mass, same inertia), and only the colour can change. The four letters have equal volume, so they put no centre of mass off the axis. They were not printed: they are close enough to V1 that a print would add little.
 The `store/` folder has the MakerWorld page text, pictures and the files.
 

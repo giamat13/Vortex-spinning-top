@@ -2,7 +2,7 @@
 NGHP (nun gimel he pe, "a great miracle happened here") and NGHSH (... shin, "... there").
 Each letter's depth is scaled so all four have the same volume; the letters are separate parts that fill the cuts
 (so they can be printed in another colour). Parts: stem, disc, rim, letters.
-Run: python dreidel.py  -> Vortex_<TAG>_<name>.3mf  (TAG below; files are pre-release candidates until printed)
+Run: python dreidel.py  -> Vortex_<TAG>_<name>.3mf  (TAG below; same solid as V1)
 """
 import json, sys, zipfile
 import numpy as np, trimesh
@@ -13,7 +13,7 @@ from shapely.affinity import scale, translate
 import design
 from simulate import spin_test
 
-TAG, FONT, H, DEPTH, Z0 = 'pre1-V2', r'C:\Windows\Fonts\arialbd.ttf', 3.8, 0.6, 9.3   # letter height, depth, wall mid-height (mm)
+TAG, FONT, H, DEPTH, Z0 = 'V1', r'C:\Windows\Fonts\arialbd.ttf', 3.8, 0.6, 9.3   # letter height, depth, wall mid-height (mm)
 STEM_Z, STEM_R, RIM_R = 4.6, 2.5, 14.5                  # stem = column above the disc; rim = beyond this radius (mm)
 WORDS = {'NGHP': 'נגהפ', 'NGHSH': 'נגהש'}
 

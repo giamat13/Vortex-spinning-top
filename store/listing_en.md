@@ -22,8 +22,8 @@ Vortex is a spinning top with one goal: spin as long as possible. It is printed 
 | File | What it is | Tested on a real print |
 |---|---|---|
 | Vortex_V1_parts.3mf | The plain top, split into stem / disc / rim | yes (single-part version: 2:35) |
-| Vortex_pre1-V2_NGHP.3mf | Dreidel: the letters נ ג ה פ ("a great miracle happened here", Israel) engraved around the rim | no (same solid as V1) |
-| Vortex_pre1-V2_NGHSH.3mf | Dreidel: the letters נ ג ה ש ("a great miracle happened there", abroad) | no (same solid as V1) |
+| Vortex_V1_NGHP.3mf | Dreidel: the letters נ ג ה פ ("a great miracle happened here", Israel) engraved around the rim | no (same solid as V1) |
+| Vortex_V1_NGHSH.3mf | Dreidel: the letters נ ג ה ש ("a great miracle happened there", abroad) | no (same solid as V1) |
 | Vortex_V1_single_part.3mf | The same top as one single part (the one that was timed) | yes |
 
 The dreidel versions have the letters as a fifth part, so they can be printed in a second colour. The four letters have equal volume, so the top stays balanced, and the engraving changes the spin time by less than 0.2 % in the simulation.

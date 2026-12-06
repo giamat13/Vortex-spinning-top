@@ -1,6 +1,6 @@
 """Dreidel variants of Vortex V1: four Hebrew letters engraved in the rim wall, one every 90 degrees.
 NGHP (nun gimel he pe, "a great miracle happened here") and NGHSH (... shin, "... there").
-Each letter's depth is scaled so all four have the same volume; the letters are separate parts that fill the cuts
+Each letter's depth is scaled so all four have the same volume; 
 (so they can be printed in another colour). Parts: stem, disc, rim, letters.
 Run: python dreidel.py  -> Vortex_<TAG>_<name>.3mf  (TAG below; same solid as V1)
 """
@@ -13,7 +13,7 @@ from shapely.affinity import scale, translate
 import design
 from simulate import spin_test
 
-TAG, FONT, H, DEPTH, Z0 = 'V1', r'C:\Windows\Fonts\arialbd.ttf', 3.8, 0.6, 9.3   # letter height, depth, wall mid-height (mm)
+TAG, FONT, H, DEPTH, REC, Z0 = 'V1', 'C:/Windows/Fonts/arialbd.ttf', 3.8, 0.9, 0.4, 9.3   # letter height, depth, recess of the letter surface, wall mid-height (mm)
 STEM_Z, STEM_R, RIM_R = 4.6, 2.5, 14.5                  # stem = column above the disc; rim = beyond this radius (mm)
 WORDS = {'NGHP': 'נגהפ', 'NGHSH': 'נגהש'}
 
@@ -28,14 +28,14 @@ def glyph(ch):
     return list(g.geoms) if hasattr(g, 'geoms') else [g]
 
 
-def cutter(poly, k, depth, R):
+def cutter(poly, k, depth, R, top=2.0):
     """Prism for letter k in the profile frame (tip down, stem up = how the top is held): upright, readable from outside,
     facing outward at -k*90 deg, so the word runs clockwise seen from above."""
     th = -np.pi / 2 * k
     r, t, z = np.array([np.cos(th), np.sin(th), 0]), np.array([-np.sin(th), np.cos(th), 0]), np.array([0, 0, 1])
     T = np.eye(4); T[:3, 0], T[:3, 1], T[:3, 2] = t, z, r            # u = reading direction, v = up, w = outward (u x v = w)
     T[:3, 3] = (R - depth) * r + Z0 * z
-    m = trimesh.util.concatenate([trimesh.creation.extrude_polygon(q, depth + 2.0) for q in poly]); m.apply_transform(T)
+    m = trimesh.util.concatenate([trimesh.creation.extrude_polygon(q, depth + top) for q in poly]); m.apply_transform(T)
     return m
 
 
@@ -69,8 +69,7 @@ def engrave(rim, word):
     for _ in range(3):                                                # equalise the removed volumes
         vol = [rim.volume - rim.difference(cutter(p, k, d, R), engine='manifold').volume for k, (p, d) in enumerate(zip(polys, depth))]
         depth = [d * np.mean(vol) / v for d, v in zip(depth, vol)]
-    cut = trimesh.util.concatenate([cutter(p, k, d, R) for k, (p, d) in enumerate(zip(polys, depth))])
-    letters = [rim.intersection(cutter(p, k, d, R), engine='manifold') for k, (p, d) in enumerate(zip(polys, depth))]
+    letters = [rim.intersection(cutter(p, k, d, R, top=-REC), engine='manifold') for k, (p, d) in enumerate(zip(polys, depth))]
     out = rim
     for k, (p, d) in enumerate(zip(polys, depth)): out = out.difference(cutter(p, k, d, R), engine='manifold')
     return out, trimesh.util.concatenate(letters), depth
@@ -118,6 +117,6 @@ if __name__ == '__main__':
         rim, letters, depth = engrave(P['rim'], word)
         parts = {**{k: m.copy() for k, m in P.items() if k != 'rim'}, 'rim': rim, 'letters': letters}
         full = trimesh.util.concatenate(list(parts.values()))
-        dm = (whole.volume - full.volume) * design.RHO * 1e-9           # nothing is removed: the letters fill the cuts
-        print(f"{name}: depths {np.round(depth, 2)} mm, letters {letters.volume * design.RHO * 1e-6:.3f} g, CM off axis {np.hypot(*full.center_mass[:2]) * 1e3:.1f} um")
+        dm = (whole.volume - full.volume) * design.RHO * 1e-6            # grams left out: the groove above each letter part
+        print(f"{name}: depths {np.round(depth, 2)} mm, letters {letters.volume * design.RHO * 1e-6:.3f} g, groove {dm:.4f} g, CM off axis {np.hypot(*full.center_mass[:2]) * 1e3:.1f} um")
         export_parts(parts, f'Vortex_{TAG}_{name}.3mf', f'Vortex {TAG} {name}')

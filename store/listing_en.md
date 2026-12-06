@@ -26,7 +26,7 @@ Vortex is a spinning top with one goal: spin as long as possible. It is printed 
 | Vortex_V1_NGHSH.3mf | Dreidel: the letters נ ג ה ש ("a great miracle happened there", abroad) | no (same solid as V1) |
 | Vortex_V1_single_part.3mf | The same top as one single part (the one that was timed) | yes |
 
-The dreidel versions have the letters as a fifth part, so they can be printed in a second colour. The four letters have equal volume, so the top stays balanced, and the engraving changes the spin time by less than 0.2 % in the simulation.
+In the dreidel versions the letters sit 0.4 mm below the wall (a shallow groove you can see and feel) and are a separate part, so they can be printed in a second colour. Only 0.012 g is left out and the four letters have equal volume, so the top stays balanced: the simulation gives the same spin time as V1.
 
 **Print settings (already in the file)**
 

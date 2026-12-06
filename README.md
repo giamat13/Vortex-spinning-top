@@ -123,7 +123,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 ### Dreidel versions (part of V1, not printed)
 
 `Vortex_V1_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_V1_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
-To disturb the spin as little as possible, the letters are a separate part that fills the cut exactly: the top is the same solid as V1 (same mass, same inertia), and only the colour can change. The four letters have equal volume, so they put no centre of mass off the axis. They were not printed: they are close enough to V1 that a print would add little.
+To disturb the spin as little as possible, each letter is a separate part sitting 0.4 mm below the wall, so it shows as a shallow groove in one colour, and as a coloured letter in two. Only 0.012 g is left out (0.05 %), and the four letters have equal volume, so the centre of mass stays on the axis (under 2 µm). They were not printed: they are close enough to V1 that a print would add little (as-printed check: 155 to 157 s, like V1).
 The `store/` folder has the MakerWorld page text, pictures and the files.
 
 ## License

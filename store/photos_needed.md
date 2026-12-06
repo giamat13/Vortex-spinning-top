@@ -8,3 +8,5 @@
 6. **Size shot:** next to a coin or a hand.
 
 Computer images already made: cross_section.png, NGHP_render.png, NGHSH_render.png (orange = the letters part), NGHP_letters.png, NGHSH_letters.png.
+
+Edited photos (cut out, white balanced, plain backdrop, stopwatch 2:35): store/photos/photo_1.jpg (tilted, spinning) and photo_2.jpg (standing). Made by store_photos.py from the originals.

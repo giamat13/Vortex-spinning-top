@@ -1,18 +1,17 @@
 """Vortex - a PLA-only, finger-spun top, shape-optimised for long spin time.
 
-A heavy flywheel ring held by six spiral arms on a short tip and a finger stem.
+Free-form solid of revolution: a short tip, a disc/flywheel whose thickness is evolved, a finger stem.
 z = 0 at the tip apex, z up toward the stem; lengths in mm unless noted.
-Run: python design.py  ->  Vortex_<VERSION>.3mf + vortex_<VERSION>_props.json (input of simulate.py)
+The shape is found by evolve.py, which writes Vortex_<VERSION>.3mf + vortex_<VERSION>_props.json (input of simulate.py).
 Versions: preN-VM = candidate N of version M; M goes up only after a real print is approved.
 """
-import json
+import json, os, subprocess, tempfile
 import zipfile
 import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
-from scipy.optimize import differential_evolution
 
-VERSION = 'pre3-V1'
+VERSION = 'V1'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -20,64 +19,44 @@ G = 9.81
 R_STEM = 3.0                 # finger grip radius
 TIP_HALF_ANGLE = 40          # deg
 TIP_R = 0.4e-3               # m, effective printed tip radius
-HUB_R = 6.0                  # hub disc radius the arms start from
-ARMS, ARM_W, ARM_T, ARM_SWEEP = 0, 3.5, 2.4, 55   # count (0 = solid web: ~5% longer spin than 6 arms), width, thickness, swirl (deg)
-ARM_CD = 1.0                 # drag coefficient of the arms' leading edges (blunt, conservative)
-GRIP = 13.0                  # free stem above the ring for the fingers
-MIN_TOUCH = 12.0             # deg, tilt at which the ring may first touch the table
+GRIP = 13.0                  # free stem above the highest point of the body, for the fingers
+MIN_TOUCH = 12.0             # deg, least tilt at which the body may touch the table (margin over an 8 deg hard launch)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
+EDGE_R, FILLET_R, MIN_T = 0.75, 1.0, 1.6   # edge rounding, inner fillets, thinnest wall (mm)
+K = 16                       # thickness stations from the stem to the rim
+# genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
+GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 18), ('r_stem', 2.5, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
 
 
-def profile(R, w, h, zr, fr=0.45, web_t=ARM_T):
-    """Axisymmetric part. The disc and ring sit on a cone that rises at MIN_TOUCH from the tip, so
-    everything is as low as the table clearance allows. zr: lift of that cone above the apex.
-    R outer radius, w ring width, h ring height at its inner edge (the top is flat), fr edge
-    rounding as a fraction of min(w, outer height), web_t disc thickness (or a hub when ARMS)."""
-    zc = R_STEM / np.tan(np.radians(TIP_HALF_ANGLE))
-    # underside: flat at the top of the tip cone (so the tip sticks out), then rising along the
-    # MIN_TOUCH line from the apex; zr lifts it a little if rounding pokes below the line
-    cone_z = lambda r: zr + np.maximum(zc, np.asarray(r) * np.tan(np.radians(MIN_TOUCH)))
-    Ri = R - w; ztop = float(cone_z(Ri)) + h
-    rr = np.linspace(Ri, R, 40)
-    ring = Polygon([*zip(rr, cone_z(rr)), (R, ztop), (Ri, ztop)])
-    f = max(1.0, fr * min(w, ztop - float(cone_z(R))))
-    ring = ring.buffer(-f, 32).buffer(f, 32)                 # round all corners, stays inside the cone
-    r_web = HUB_R if ARMS else Ri + 1
-    rw = np.linspace(0, r_web, 60)
-    web = Polygon([*zip(rw, cone_z(rw)), *zip(rw[::-1], cone_z(rw[::-1]) + web_t)])
-    zt = ztop + GRIP
-    stem = box(0, zc - 0.01, R_STEM, zt - 0.6).union(box(0, zt - 1, R_STEM - 0.6, zt))  # chamfered flat end
-    tip = Polygon([(0, 0), (R_STEM, zc), (0, zc)])
-    core = unary_union([web, stem, tip]).buffer(1.0, 16).buffer(-1.0, 16).union(tip)  # 1 mm fillets
-    return unary_union([core, ring]).intersection(box(0, 0, 200, 200))
+def genome(x):
+    """Unit vector -> genome dict."""
+    v = [lo + min(1, max(0, xi)) * (hi - lo) for xi, (_, lo, hi) in zip(x, GENES)]
+    return dict(R=v[0], touch=v[1], r_stem=v[2], t=v[3:])
 
 
-def ring_heights(R, w, h):
-    """Outer-wall height and inner-wall height of the ring (before subtracting the disc), for air drag."""
-    zc = R_STEM / np.tan(np.radians(TIP_HALF_ANGLE)); t = np.tan(np.radians(MIN_TOUCH))
-    return h - (max(zc, R * t) - max(zc, (R - w) * t)), h
+def unit(g):
+    v = [g['R'], g['touch'], g['r_stem'], *g['t']]
+    return [(vi - lo) / (hi - lo) for vi, (_, lo, hi) in zip(v, GENES)]
 
 
-def arm_geometry(R, w):
-    r1, r2 = HUB_R - 1, R - w + 1.5                      # arms overlap hub and ring
-    r = np.linspace(r1, r2, 60)
-    th = np.radians(ARM_SWEEP) * (r - r1) / (r2 - r1)
-    length = np.sum(np.hypot(np.diff(r), r[1:] * np.diff(th)))
-    return r1, r2, r, th, length / (r2 - r1)
-
-
-def arms_props(R, w, zr):
-    """Mass, I3 and drag coefficient (torque = k2 * w^2) of the arms, as thin strips."""
-    if not ARMS:
-        return 0.0, 0.0, zr, 0.0
-    r1, r2, _, _, stretch = arm_geometry(R, w)
-    r1, r2 = HUB_R, R - w + 0.5                           # exposed part
-    lam = RHO * ARM_W * ARM_T * 1e-6 * stretch           # kg per m of radius, per arm
-    m = ARMS * lam * (r2 - r1) * 1e-3
-    I3 = ARMS * lam * ((r2 * 1e-3) ** 3 - (r1 * 1e-3) ** 3) / 3
-    k2 = ARMS * 0.5 * RHO_AIR * ARM_CD * ARM_T * 1e-3 * ((r2 * 1e-3) ** 4 - (r1 * 1e-3) ** 4) / 4
-    return m, I3, zr + ARM_T / 2, k2
+def profile(g):
+    """Free-form axisymmetric body. The underside follows the clearance cone (g['touch'] from the
+    tip apex, flat where the tip cone is higher); the top is the underside plus a thickness that
+    is interpolated between K stations from the stem to the rim. Plus the tip cone and the stem.
+    Returns None if the shape breaks apart."""
+    R, rs, tan_t = g['R'], g['r_stem'], np.tan(np.radians(g['touch']))
+    zc = rs / np.tan(np.radians(TIP_HALF_ANGLE))
+    r = np.linspace(rs, R, 240)
+    under = np.maximum(zc, r * tan_t)
+    top = under + np.interp(r, np.linspace(rs, R, K), g['t'])
+    zt = top.max() + GRIP
+    disc = Polygon([(0, zc), *zip(r, under), *zip(r[::-1], top[::-1]), (0, top[0])])
+    stem = box(0, zc - 0.01, rs, zt - 0.6).union(box(0, zt - 1, rs - 0.6, zt))     # chamfered flat end
+    tip = Polygon([(0, 0), (rs, zc), (0, zc)])
+    body = unary_union([disc, stem]).buffer(-EDGE_R, 16).buffer(EDGE_R, 16)       # round the edges
+    p = body.buffer(FILLET_R, 16).buffer(-FILLET_R, 16).union(tip).intersection(box(0, 0, 200, 200))
+    return p if p.geom_type == 'Polygon' and not p.interiors else None
 
 
 def mass_props(p, step=0.1):
@@ -89,13 +68,15 @@ def mass_props(p, step=0.1):
     return dm, r, z
 
 
-def air_k(R, w, h, web_t=ARM_T):
-    """Laminar air torque k * w^1.5: von Karman disc over the full radius (conservative, both faces)
-    + skin friction on the ring's outer wall and on the part of its inner wall above the disc."""
-    h_out, h_in = ring_heights(R, w, h)
-    h_in = h_in if ARMS else max(h_in - web_t, 0.0)
-    R, Ri, h_out, h_in = R * 1e-3, (R - w) * 1e-3, h_out * 1e-3, h_in * 1e-3
-    return RHO_AIR * np.sqrt(NU) * (1.935 * R**4 + 2.354 * (R**3 * h_out + Ri**3 * h_in))
+def air_k(p):
+    """Laminar air torque k * w^1.5 from the profile outline: each segment adds von Karman disc
+    torque for its radial extent (1.935 R^4 for a whole disc, both faces) or wall skin friction
+    for its height (2.354 R^3 h), blended by its slope."""
+    xy = np.array(p.exterior.coords) * 1e-3
+    r1, z1, r2, z2 = xy[:-1, 0], xy[:-1, 1], xy[1:, 0], xy[1:, 1]
+    ds = np.hypot(r2 - r1, z2 - z1); c2 = ((r2 - r1) / np.maximum(ds, 1e-12)) ** 2
+    r3 = (r1**3 + r1**2 * r2 + r1 * r2**2 + r2**3) / 4                      # mean r^3 along the segment
+    return RHO_AIR * np.sqrt(NU) * np.sum(r3 * ds * (3.87 * c2 + 2.354 * (1 - c2)))
 
 
 def pivot_torque(m, mu=0.3, E_table=12e9, nu_table=0.3):
@@ -110,58 +91,40 @@ def spin_time(d):
     """Spin-down from the finger launch to the sleeping-top stability limit (quadrature)."""
     L = d['l'] - TIP_R
     wc = 2 * np.sqrt(d['m'] * G * L * (d['I1'] + d['m'] * L * L)) / d['I3']
-    w0 = min(FINGER_V / (R_STEM * 1e-3), np.sqrt(2 * FINGER_E / d['I3']))
+    w0 = min(FINGER_V / (d.get('r_stem', R_STEM) * 1e-3), np.sqrt(2 * FINGER_E / d['I3']))
     w = np.linspace(wc, max(w0, wc), 400)
     t = np.trapezoid(d['I3'] / (d['k_air'] * w**1.5 + d['k_arm'] * w**2 + pivot_torque(d['m'])), w)
     return t, w0, wc
 
 
-def touch_deg(p):
-    xy = np.vstack([np.array(g.exterior.coords) for g in getattr(p, 'geoms', [p])])
-    sel = xy[:, 0] > R_STEM + 1
+def touch_deg(p, r_stem):
+    xy = np.array(p.exterior.coords)
+    sel = xy[:, 0] > r_stem + 1
     return np.degrees(np.arctan2(xy[sel, 1], xy[sel, 0])).min()
 
 
-def evaluate(x, step=0.15):
-    R, w, h, fr, web_t = (*x, 0.45, ARM_T)[:5] if len(x) == 3 else x
-    if w > R - 12 or web_t > h or ring_heights(R, w, h)[0] < 2.5:   # room for hub; web inside ring; outer wall >= 2.5 mm
+def evaluate(g, step=0.15):
+    """Mass properties (kg, m), air drag and the quick spin-time estimate of a genome; None if invalid."""
+    p = profile(g)
+    if p is None:
         return None
-    zr = 0.0
-    while True:                         # lowest cone lift that still keeps MIN_TOUCH (fillets may poke below it)
-        p = profile(R, w, h, zr, fr, web_t)
-        if touch_deg(p) >= MIN_TOUCH or zr > 40: break
-        zr += 0.1
     dm, r, z = mass_props(p, step)
-    ma, I3a, za, k_arm = arms_props(R, w, zr)
-    m = dm.sum() + ma; zg = ((dm * z).sum() + ma * za * 1e-3) / m
-    I3 = (dm * r**2).sum() + I3a
-    I1 = (dm * (r**2 / 2 + (z - zg) ** 2)).sum() + I3a / 2 + ma * (za * 1e-3 - zg) ** 2
-    d = dict(R=R, w=w, h=h, fr=fr, web_t=web_t, zr=zr, m=m, I1=I1, I3=I3, l=zg, k_air=air_k(R, w, h, web_t), k_arm=k_arm, touch=touch_deg(p))
+    m = dm.sum(); zg = (dm * z).sum() / m
+    d = dict(R=g['R'], r_stem=g['r_stem'], m=m, I1=(dm * (r**2 / 2 + (z - zg) ** 2)).sum(), I3=(dm * r**2).sum(),
+             l=zg, k_air=air_k(p), k_arm=0.0, touch=touch_deg(p, g['r_stem']))
     d['t'], d['w0'], d['wc'] = spin_time(d)
     d['p'] = p
     return d
 
 
 def build_mesh(d, segments=256):
-    """Revolve the axisymmetric profile, then add the six spiral arms (boolean union)."""
-    geoms = sorted(getattr(d['p'], 'geoms', [d['p']]), key=lambda g: g.bounds[0])
-    xy = np.array(geoms[0].exterior.coords)[:-1]           # the part on the axis: tip, hub, stem
+    """Revolve the axisymmetric profile."""
+    xy = np.array(d['p'].exterior.coords)[:-1]
     xy = np.roll(xy, -np.argmin(xy[:, 1] + 1e3 * xy[:, 0]), 0)   # start at the apex
     if xy[1, 0] < 1e-6: xy = np.r_[xy[:1], xy[1:][::-1]]          # walk outward first
     end = np.flatnonzero(xy[1:, 0] < 1e-6)[0] + 1                # back on the axis = top of the stem
     core = trimesh.creation.revolve(xy[:end + 1], sections=segments)
-    parts = [core]
-    for g in geoms[1:]:                                          # the ring (closed loop -> solid torus-like)
-        ring = trimesh.creation.revolve(np.array(g.exterior.coords), sections=segments)
-        ring.merge_vertices(); ring.fix_normals(); parts.append(ring)
-    _, _, r, th, _ = arm_geometry(d['R'], d['w'])
-    for k in range(ARMS):
-        a = th + 2 * np.pi * k / ARMS
-        c = np.c_[r * np.cos(a), r * np.sin(a)]
-        arm = shapely.LineString(c).buffer(ARM_W / 2, 16)            # round ends, swirling strip
-        parts.append(trimesh.creation.extrude_polygon(arm, ARM_T).apply_translation([0, 0, d['zr']]))
-    mesh = trimesh.boolean.union(parts, engine='manifold')
-    return mesh
+    return core
 
 
 def export_view_mesh(mesh, l_mm, path):
@@ -178,7 +141,7 @@ def export_view_mesh(mesh, l_mm, path):
 
 
 def export_3mf(mesh, path):
-    """Plain 3MF plus Bambu/Orca per-object settings (100% infill, tree supports, brim)."""
+    """Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS: infill, supports, brim, layers, speeds)."""
     v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in mesh.vertices)
     t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in mesh.faces)
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
@@ -189,9 +152,8 @@ def export_3mf(mesh, path):
              f'<triangles>{t}</triangles></mesh></object></resources>'
              '<build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 128 128 0"/></build></model>')
     cfg = ('<?xml version="1.0" encoding="UTF-8"?>\n<config><object id="1">'
-           f'<metadata key="name" value="{NAME}"/><metadata key="sparse_infill_density" value="100%"/>'
-           '<metadata key="enable_support" value="1"/><metadata key="support_type" value="tree(auto)"/>'
-           '<metadata key="brim_type" value="outer_only"/>'
+           f'<metadata key="name" value="{NAME}"/>'
+           + ''.join(f'<metadata key="{k}" value="{v}"/>' for k, v in BAMBU_PROCESS.items()) +   # per-object: applies on any printer
            f'<part id="1" subtype="normal_part"><metadata key="name" value="{NAME}"/></part></object></config>')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -203,10 +165,66 @@ def export_3mf(mesh, path):
         z.writestr('Metadata/model_settings.config', cfg)
 
 
-def finalize(x, name, prefix, threemf=None):
+# print settings for a balanced top (stored on the model by export_3mf); bambu_project() makes a full P1S project of it for printcheck.py
+BAMBU_EXE = r'C:\Program Files\Bambu Studio\bambu-studio.exe'
+BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system', 'BBL')
+BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
+BAMBU_PROCESS = {
+    'sparse_infill_density': '100%',                     # the spin time depends on a heavy rim
+    'sparse_infill_pattern': 'concentric', 'internal_solid_infill_pattern': 'concentric',   # round paths: even mass all around
+    'top_surface_pattern': 'concentric', 'bottom_surface_pattern': 'concentric',
+    'seam_position': 'random',                           # no seam line on one side, so no imbalance
+    'enable_support': '1', 'support_type': 'tree(auto)',  # under the disc and rim (printed stem down)
+    'brim_type': 'outer_only', 'brim_width': '5',        # the stem footprint is small
+    'layer_height': '0.24',                              # tried 0.08-0.24 on the as-printed check (printcheck.py): 0.24 gave the best balance
+    # slow and gentle: time does not matter, a clean print does
+    'outer_wall_speed': '40', 'inner_wall_speed': '60', 'sparse_infill_speed': '60', 'internal_solid_infill_speed': '60',
+    'top_surface_speed': '40', 'support_speed': '60', 'initial_layer_speed': '25', 'initial_layer_infill_speed': '40',
+    'gap_infill_speed': '40', 'bridge_speed': '25', 'default_acceleration': '1500', 'outer_wall_acceleration': '1000',
+    'inner_wall_acceleration': '1500', 'top_surface_acceleration': '1000', 'initial_layer_acceleration': '500',
+    'travel_acceleration': '3000',
+}
+
+
+def bambu_preset(kind, name):
+    """A Bambu Studio system preset with its 'inherits' and 'include' chain merged in."""
+    d = json.load(open(os.path.join(BAMBU_SYS, kind, name + '.json'), encoding='utf-8'))
+    out = bambu_preset(kind, d['inherits']) if d.get('inherits') else {}
+    for inc in d.get('include', []):
+        out.update(bambu_preset(kind, inc))
+    out.update(d); out.pop('inherits', None); out.pop('include', None)
+    return out
+
+
+def bambu_project(path):
+    """Turn the plain 3MF into a full Bambu Studio project (printer, filament, process, plate) with
+    the Bambu Studio command line. Skipped when Bambu Studio is not installed."""
+    if not (os.path.exists(BAMBU_EXE) and os.path.isdir(BAMBU_SYS)):
+        print('Bambu Studio not found: the 3MF keeps only its per-object settings'); return False
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {}
+        for kind, name in BAMBU_PRESETS.items():
+            d = bambu_preset(kind, name)
+            if kind == 'process': d.update(BAMBU_PROCESS)
+            files[kind] = os.path.join(tmp, kind + '.json'); json.dump(d, open(files[kind], 'w', encoding='utf-8'))
+        out = os.path.join(tmp, 'project.3mf')
+        subprocess.run([BAMBU_EXE, '--load-settings', f"{files['machine']};{files['process']}",
+                        '--load-filaments', files['filament'], '--export-3mf', out, os.path.abspath(path)], timeout=300, check=True, cwd=tmp)   # cwd: its result.json stays in tmp
+        with zipfile.ZipFile(out) as zi, zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                data = zi.read(it.filename)
+                if it.filename == 'Metadata/project_settings.config':   # the GUI keeps only the settings listed here as changed
+                    cfg = json.loads(data); cfg['different_settings_to_system'][0] = ';'.join(sorted(BAMBU_PROCESS))
+                    data = json.dumps(cfg, indent=4).encode()
+                zo.writestr(it, data)
+    return True
+
+
+def finalize(g, name, prefix, threemf=None):
     """Exact props from the final mesh; writes <prefix>_props.json, _mesh.bin, _preview.stl and the 3MF."""
-    d = evaluate(x, step=0.05)
+    d = evaluate(g, step=0.05)
     mesh = build_mesh(d)
+    mesh.merge_vertices(); mesh.fix_normals()
     assert mesh.is_watertight, 'mesh not watertight'
     mp = mesh.copy(); mp.apply_scale(1e-3); mp.density = RHO
     I = mp.moment_inertia
@@ -216,19 +234,11 @@ def finalize(x, name, prefix, threemf=None):
     print(name, json.dumps({k: round(float(v), 9) for k, v in d.items()}, indent=1))
     print('mesh: %d faces, %.1f g, %.1f x %.1f mm' % (len(mesh.faces), d['m'] * 1e3, mesh.extents[0], mesh.extents[2]))
     mesh_file = f'{prefix}_mesh.bin'
-    json.dump({**{k: float(v) for k, v in d.items()}, 'name': name, 'mesh': mesh_file}, open(f'{prefix}_props.json', 'w'), indent=1)
+    json.dump({**{k: float(v) for k, v in d.items()}, 'genome': g, 'name': name, 'mesh': mesh_file}, open(f'{prefix}_props.json', 'w'), indent=1)
     mesh.export(f'{prefix}_preview.stl')
     export_view_mesh(mesh, d['l'] * 1e3, mesh_file)
     if threemf:
         mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))   # print: stem on bed, tip up
         mesh.apply_translation([0, 0, -mesh.bounds[0, 2]])
-        export_3mf(mesh, threemf)
+        export_3mf(mesh, threemf)      # one file for any printer: the print settings are stored on the model
     return d
-
-
-if __name__ == '__main__':
-    # R, w, h, edge rounding fraction, web thickness (>= 1.6 mm: 8 layers, stiff enough for a 30 mm disc)
-    bounds = [(25, MAX_R), (3, 25), (3, 25), (0.15, 0.48), (1.6, 25)]
-    res = differential_evolution(lambda x: -(evaluate(x) or {'t': -1})['t'], bounds=bounds,
-                                 seed=1, maxiter=80, popsize=15, tol=1e-5, polish=False)
-    finalize(res.x, NAME, f'vortex_{VERSION}', f'Vortex_{VERSION}.3mf')

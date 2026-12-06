@@ -6,3 +6,4 @@ __pycache__/
 .playwright-mcp/
 .agent-dashboard/
 *_preview.stl
+*.tmp

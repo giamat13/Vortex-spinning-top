@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Live view of evolve.py: reads evo_<version>.json every 3 s. URL: evolution.html[?v=V1] -->
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>Vortex evolution</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+h1{grid-column:1/-1;margin:0;font-size:22px} .card{background:#161b22;border-radius:10px;padding:12px}
+.stats{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:24px} .stats b{display:block;font-size:24px;color:#58d6f0}
+canvas{width:100%;height:360px;display:block} table{width:100%;border-collapse:collapse} td{padding:4px 6px;border-bottom:1px solid #30363d}
+.muted{color:#8b949e;font-size:13px}
+</style></head><body><main>
+<h1>Vortex <span id="ver"></span>: אבולוציה חיה</h1>
+<div class="card stats" id="stats"></div>
+<div class="card"><div>התקדמות: זמן סיבוב ממוצע (שניות) לפי מספר ניסיונות</div><canvas id="chart"></canvas>
+<div class="muted">קו: האלוף עד עכשיו · נקודות: הטוב בכל דור · מקווקו: pre3</div></div>
+<div class="card"><div>חתך הסביבון (קצה למטה)</div><canvas id="shape"></canvas>
+<div class="muted">מלא: האלוף · קווים דקים: הדור הנוכחי · מקווקו: pre3</div></div>
+<div class="card" style="grid-column:1/-1"><table id="launch"></table></div>
+</main><script>
+const V = new URLSearchParams(location.search).get('v') || 'V1', $ = id => document.getElementById(id);
+$('ver').textContent = V;
+function ctx(c) { const r = devicePixelRatio, w = c.clientWidth, h = c.clientHeight; c.width = w * r; c.height = h * r;
+  const g = c.getContext('2d'); g.scale(r, r); g.clearRect(0, 0, w, h); return [g, w, h]; }
+function chart(S) {
+  const [g, w, h] = ctx($('chart')), H = S.hist, P = { l: 48, r: 10, t: 10, b: 28 };
+  if (!H.length) return;
+  const x1 = H[H.length - 1][0], ys = H.map(r => r[2]).filter(v => v > 0);
+  const y0 = Math.min(S.baseline.mean, ...ys.slice(-H.length)) * 0.97, y1 = S.best.reward * 1.02;
+  const X = v => P.l + (w - P.l - P.r) * v / x1, Y = v => h - P.b - (h - P.t - P.b) * (v - y0) / (y1 - y0);
+  g.font = '12px system-ui'; g.fillStyle = '#8b949e'; g.strokeStyle = '#30363d';
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; g.beginPath(); g.moveTo(P.l, Y(v)); g.lineTo(w - P.r, Y(v)); g.stroke(); g.fillText(v.toFixed(0), 6, Y(v) + 4); }
+  g.fillText(x1.toLocaleString() + ' ניסיונות', w - 120, h - 8);
+  g.fillStyle = 'rgba(88,214,240,.35)'; for (const r of H) if (r[2] >= y0) g.fillRect(X(r[0]) - 1, Y(r[2]) - 1, 2, 2);
+  g.setLineDash([6, 4]); g.strokeStyle = '#8b949e'; g.beginPath(); g.moveTo(P.l, Y(S.baseline.mean)); g.lineTo(w - P.r, Y(S.baseline.mean)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#58d6f0'; g.lineWidth = 2.5; g.beginPath(); H.forEach((r, i) => g[i ? 'lineTo' : 'moveTo'](X(r[0]), Y(r[4]))); g.stroke(); g.lineWidth = 1;
+}
+function shape(S) {
+  const [g, w, h] = ctx($('shape')), all = [S.best.outline, S.seed_outline, ...(S.population || [])];
+  const zmax = Math.max(...all.flat().map(p => p[1])), s = Math.min((w - 20) / 82, (h - 20) / zmax);
+  const T = (r, z) => [w / 2 + r * s, h - 10 - z * s];
+  const path = (o, side) => { g.beginPath(); o.forEach(([r, z], i) => g[i ? 'lineTo' : 'moveTo'](...T(side * r, z))); };
+  for (const side of [1, -1]) {
+    g.strokeStyle = 'rgba(139,148,158,.25)'; for (const o of S.population || []) { path(o, side); g.stroke(); }
+    g.fillStyle = 'rgba(88,214,240,.55)'; g.strokeStyle = '#58d6f0'; path(S.best.outline, side); g.fill(); g.stroke();
+    g.setLineDash([5, 4]); g.strokeStyle = '#e6edf3'; path(S.seed_outline, side); g.stroke(); g.setLineDash([]);
+  }
+}
+async function tick() {
+  try {
+    const S = await (await fetch(`evo_${V}.json`)).json(), b = S.best, el = S.hist.length ? S.hist[S.hist.length - 1][1] : 0;
+    const gain = (100 * (b.reward / S.baseline.mean - 1)).toFixed(1), R = Math.max(...b.outline.map(p => p[0]));
+    $('stats').innerHTML = [['האלוף', b.reward.toFixed(1) + ' ש׳'], ['מול pre3', (gain > 0 ? '+' : '') + gain + '%'],
+      ['דור', S.gen.toLocaleString()], ['ניסיונות', S.evals.toLocaleString()], ['זמן ריצה', `${Math.floor(el / 3600)}:${String(Math.floor(el / 60) % 60).padStart(2, '0')}`],
+      ['התחלה מחדש', `${S.restart} (אוכלוסייה ${S.pop})`], ['משקל', b.m + ' ג׳'], ['קוטר', (2 * R).toFixed(1) + ' מ״מ'],
+      ['זווית נגיעה', b.touch + '°'], ['עד', S.end.slice(11)]].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+    const L = ['עדין 3°', 'רגיל 4°', 'חזק 8°', 'סיבוב חלש 5°'];
+    $('launch').innerHTML = '<tr><td>הטלה</td><td>האלוף (ש׳)</td><td>pre3 (ש׳)</td></tr>' +
+      L.map((n, i) => `<tr><td>${n}</td><td>${b.times[i]}</td><td>${S.baseline.times[i]}</td></tr>`).join('') +
+      (S.final ? `<tr><td>סופי (מודל מדויק מהרשת)</td><td>${S.final.times.map(t => t.toFixed(1)).join(' · ')}</td><td></td></tr>` : '');
+    chart(S); shape(S);
+  } catch (e) { }
+  setTimeout(tick, 3000);
+}
+tick();
+</script></body></html>

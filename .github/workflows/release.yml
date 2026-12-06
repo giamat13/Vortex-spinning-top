@@ -1,0 +1,33 @@
+# On every push to main: if VERSION in design.py has no release yet, create one.
+# preN-VM -> pre-release, VM (approved after a real print) -> full release. Assets: the 3MF and its picture.
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release for a new version
+        run: |
+          V=$(sed -n "s/^VERSION = '\([^']*\)'.*/\1/p" design.py)
+          [ -n "$V" ] || { echo "no VERSION in design.py"; exit 1; }
+          if gh release view "$V" >/dev/null 2>&1; then echo "release $V already exists"; exit 0; fi
+          case "$V" in pre*) KIND=--prerelease ;; *) KIND=--latest ;; esac
+          ROW=$(grep -F "| $V |" README.md | head -1)
+          {
+            echo "Vortex $V: a PLA-only, finger-spun top (spin time: $(echo "$ROW" | cut -d'|' -f3 | sed 's/^ *//;s/ *$//'))."
+            echo
+            echo "$ROW" | cut -d'|' -f4 | sed 's/^ *//;s/ *$//'
+            echo
+            echo "Print: open Vortex_$V.3mf in Bambu Studio, OrcaSlicer or PrusaSlicer (PLA, 100 % infill, tree supports)."
+          } > notes.md
+          FILES=$(ls "Vortex_$V.3mf" docs/vortex_$V.* 2>/dev/null || true)
+          gh release create "$V" $FILES $KIND --target "$GITHUB_SHA" --title "Vortex $V" --notes-file notes.md

@@ -1,0 +1,113 @@
+"""Vortex: evolve the shape with the full 6-DOF simulation as the reward.
+
+CMA-ES (an evolution strategy): each generation mutates the shape genes at random, spins every
+child on the simulated table under several finger launches, and learns from the ranking which
+directions of change pay off (it adapts its mutation distribution). Restarts alternate between
+refining the champion and exploring from a random shape with a larger population.
+
+Run:  python evolve.py <until HH:MM>   (live page: http://127.0.0.1:8765/evolution.html)
+      python evolve.py --finalize      (3MF + props from the champion saved so far)
+"""
+import ctypes, datetime, json, os, sys, time
+import multiprocessing as mp
+import numpy as np, cma
+from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME
+from simulate import spin_test, run
+
+LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
+STATE, BASE = f'evo_{VERSION}.json', f'vortex_{VERSION}_base_props.json'
+
+
+def exam(d):
+    return [spin_test(d, *L)[0] for L in LAUNCHES]
+
+
+def fitness(x):
+    """Reward = mean spin time over the launches (s); 0 for a shape that cannot be built."""
+    try:
+        d = evaluate(genome(x))
+        if d is None:
+            return 0.0, None
+        times = exam(d)
+        xy = np.round(np.array(d['p'].simplify(0.05).exterior.coords), 2).tolist()
+        return float(np.mean(times)), dict(times=[round(t, 1) for t in times], m=round(d['m'] * 1e3, 2),
+                                           touch=round(d['touch'], 2), outline=xy)
+    except Exception:
+        return 0.0, None
+
+
+def save(state):
+    tmp = STATE + '.tmp'
+    json.dump(state, open(tmp, 'w'))
+    for _ in range(20):                       # the server may be reading the file
+        try:
+            return os.replace(tmp, STATE)
+        except PermissionError:
+            time.sleep(0.1)
+
+
+def final(state):
+    g = state['best']['genome']
+    d = finalize(g, NAME, f'vortex_{VERSION}', f'Vortex_{VERSION}.3mf')
+    d.update(json.load(open(f'vortex_{VERSION}_props.json')))
+    state['final'] = dict(times=exam(d), std=run(d, f'run_{VERSION}')['t'], hard=run(d, f'run_{VERSION}_hard', tilt0=8, v0=0.08)['t'],
+                          m=d['m'], l=d['l'], touch=d['touch'], wc=d['wc'], w0=d['w0'])
+    save(state)
+    print('final', json.dumps(state['final']))
+
+
+def main(until):
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)        # keep the PC awake while running
+    now = datetime.datetime.now()
+    end = now.replace(hour=int(until[:2]), minute=int(until[3:]), second=0)
+    end += datetime.timedelta(days=end <= now)
+    seed = json.load(open('seed_pre3.json'))
+    base = json.load(open(BASE))
+    state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
+        version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
+        baseline=dict(times=[round(t, 1) for t in exam(base)]), seed_outline=fitness(unit(seed))[1]['outline'])
+    state['baseline']['mean'] = float(np.mean(state['baseline']['times']))
+    state['end'] = end.isoformat(timespec='minutes')
+    rng = np.random.default_rng(len(state['hist']))
+    pool = mp.Pool(max(1, os.cpu_count() - 1))
+    t_start = time.time() - (state['hist'][-1][1] if state['hist'] else 0)
+    while datetime.datetime.now() < end:
+        k = state['restart'] = state['restart'] + 1
+        best = state['best']
+        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from pre3
+        elif k % 2: x0, s0 = best['x'], 0.05                                  # refine the champion
+        else: x0, s0 = rng.random(len(GENES)).tolist(), 0.3                   # explore elsewhere
+        pop = min(28 * 2 ** (k // 2), 448)
+        es = cma.CMAEvolutionStrategy(x0, s0, dict(bounds=[0, 1], popsize=pop, seed=k + 1, verbose=-9))
+        print(f'restart {k}: pop {pop}, sigma {s0}', flush=True)
+        while not es.stop() and datetime.datetime.now() < end:
+            X = es.ask()
+            try:
+                res = pool.map_async(fitness, X).get(timeout=900)
+            except mp.TimeoutError:                                           # never hang: drop the batch, new workers
+                pool.terminate(); pool = mp.Pool(max(1, os.cpu_count() - 1)); res = [(0.0, None)] * len(X)
+                print('batch timed out', flush=True)
+            R = np.array([r for r, _ in res])
+            es.tell(X, (-R).tolist())
+            state['evals'] += len(X); state['gen'] += 1
+            i = int(R.argmax())
+            if state['best'] is None or R[i] > state['best']['reward']:
+                state['best'] = dict(reward=float(R[i]), x=[float(v) for v in X[i]], genome=genome(X[i]),
+                                     found=state['evals'], restart=k, **res[i][1])
+                print(f"champion {R[i]:.1f} s  (gen {state['gen']}, evals {state['evals']})", flush=True)
+            state['hist'].append([state['evals'], round(time.time() - t_start), round(float(R.max()), 2),
+                                  round(float(np.median(R)), 2), round(state['best']['reward'], 2), k])
+            if len(state['hist']) > 4000: state['hist'] = state['hist'][::2]
+            order = np.argsort(-R)[:24]
+            state.update(pop=pop, sigma=float(es.sigma), now=datetime.datetime.now().isoformat(timespec='seconds'),
+                         population=[res[j][1]['outline'] for j in order if res[j][1]])
+            save(state)
+    pool.terminate()
+    final(state)
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == '--finalize':
+        final(json.load(open(STATE)))
+    else:
+        main(sys.argv[1])

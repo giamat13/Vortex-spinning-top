@@ -3,46 +3,65 @@
 A 3D-printable spinning top designed for one goal: to keep spinning as long as possible without falling.
 It is printed in PLA only (no metal parts), spun by hand, and the shape is optimised with physics.
 
-Current candidate: **pre3-V1**. See [Versions](#versions).
+Current version: **V1**, the first shape found by evolution, printed and tested. See [Versions](#versions).
 
-![Vortex pre3-V1 in the live simulation viewer](docs/vortex_pre3-V1.jpg)
+![Cross-section of Vortex V1 (evolved) compared with pre3-V1](docs/vortex_V1.png)
 
-| | Vortex pre3-V1 |
+| | Vortex V1 |
 |---|---|
-| Simulated spin time (finger launch, wooden table) | **204.9 s** |
-| Same, hard launch (8° tilt, sideways push) | 192.5 s; tilts to 9.1° at most, so the rim never touches |
-| Diameter × height | 65.6 × 27.2 mm |
-| Mass (PLA, 100 % infill) | 24.6 g |
-| Launch speed (finger twist) | 14.0 rev/s |
+| **Measured spin time (real print, P1S, finger launch, wooden table)** | **2:45 (165 s)** |
+| Simulated, as printed (weight and balance from the G-code) | 196 s |
+| Simulated, ideal perfectly balanced top | 223.2 s |
+| Same, hard launch (8° tilt, sideways push) | 211.0 s; tilts to 8.9° at most, so the rim never touches |
+| 30 different launches (2° to 10° tilt, pushes, weak twists) | 204 s on average, 166 s at worst, never falls early |
+| Diameter × height | 62.6 × 27.9 mm |
+| Mass (PLA, 100 % infill) | 21.5 g designed, 23.4 g as printed |
+| Launch speed (finger twist) | 15.5 rev/s |
 | Falls at | 2.8 rev/s |
 
 ## Print it
 
-Open `Vortex_pre3-V1.3mf` in Bambu Studio, OrcaSlicer or PrusaSlicer.
+Open `Vortex_V1.3mf` in Bambu Studio (choose "Open as project"). It works on any printer: it has no printer inside, so choose your own printer and PLA filament, and the print settings stay with the model:
 
-- Material: PLA
-- Infill: **100 %**. The spin time depends on a heavy rim.
+- Layer height: **0.24 mm**. `printcheck.py` rebuilds the printed top from the G-code; of 0.08 to 0.24 mm, this layer height printed the best-balanced top.
+- Infill: **100 %**, concentric. The spin time depends on a heavy rim, and round paths spread the mass evenly around the axis.
+- Top and bottom surfaces: concentric
+- Seam: random. An aligned seam puts the centre of mass 5 times further off the axis.
+- Speeds: slow (outer wall 40 mm/s, infill 60 mm/s) and gentle accelerations. Time does not matter here.
 - Orientation: as provided (stem on the bed, tip up)
-- Supports: on, tree style, for the underside of the disc and rim
-- Brim: recommended, because the stem has a small footprint
+- Supports: on, tree style, under the disc and rim
+- Brim: 5 mm, because the stem has a small footprint
 
-The file already contains these settings for Bambu Studio and OrcaSlicer.
+Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.24 and the supports are on. OrcaSlicer and PrusaSlicer were not tested.
+
+`python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
+In that check V1 spins about 196 s, against 216 s for the ideal model; the real print spun 165 s.
 
 ## How the design was made
 
-`design.py` builds an axisymmetric profile: a short 40° tip cone, a thin disc, a heavy flywheel ring and a 6 mm finger stem.
-The underside of the disc and ring follows the 12° clearance cone from the tip, so all the mass sits as low as the table allows.
-It then searches the ring radius, width, height, edge rounding and disc thickness (differential evolution) for the longest spin time, using a spin-down model:
+`design.py` describes the top as a free-form solid of revolution with 19 genes: the outer radius, the clearance angle, the stem radius, and the body's thickness at 16 points from the stem to the rim.
+The underside follows the clearance cone from the tip, so all the mass sits as low as the table allows.
 
-- **Air drag** is the main loss. It uses the laminar von Kármán rotating-disc torque plus skin friction on the ring's outer wall and on the exposed part of its inner wall, and scales as R⁴·ω^1.5.
+`evolve.py` then evolves the shape with CMA-ES, an evolution strategy:
+
+1. Each generation makes random changes to the genes.
+2. Every child is spun in the full 6-DOF simulation (below) under 4 finger launches: gentle, normal, hard, and a weak twist.
+3. The reward is the average spin time.
+4. The strategy learns from the ranking which kinds of change pay off and steers its next mutations that way.
+5. When it stops improving, it restarts. Restarts alternate between refining the champion and exploring from a random shape with a larger population.
+
+The simulation is compiled with numba, so one spin takes about 0.25 s. V1 came from one night: 334,096 simulated tops in 7,038 generations.
+All five restarts, including the ones from random shapes, ended within 0.2 % of the same score, so this looks like the best shape the model allows.
+
+The simulation and reward model:
+
+- **Air drag** is the main loss. It uses the laminar von Kármán rotating-disc torque and skin friction on walls, summed along the outline, and scales as R⁴·ω^1.5.
 - **Tip friction** is spin friction over the Hertz or plastic contact patch of a 0.4 mm printed tip.
 - **The finger launch is limited** by stem surface speed (0.47 m/s) and by energy (61 mJ). Making the top heavier therefore lowers its launch speed, which keeps the optimisation honest.
-- **The top falls** below the sleeping-top stability limit ω_c = 2√(m g l I₁′) / I₃.
-- **Rim clearance:** the ring may touch the table only at 12° of tilt or more.
+- **Rim clearance:** the body may touch the table only at 12° of tilt or more. Without this limit the evolution lowered it to 8.8°, which would barely survive a hard launch.
 
-What the search found (pre3-V1): a ring about 66 mm across and 12.4 mm wide, with a flat top, an underside sloped along the 12° cone and 1.5 mm edge rounding, on a thin 1.7 mm conical disc.
-This puts as much mass as possible at the largest radius, with little drag surface and a low centre of mass (9.5 mm above the tip), so the top stays upright down to 2.8 rev/s.
-A 6-arm spiral version spins about 5 % shorter because the arms add drag, so Vortex uses a solid disc.
+What the evolution found (V1): a lighter top than pre3 (21.5 g instead of 24.6 g) with a ring that peaks about 27 mm from the axis and tapers toward the rim, on a 1.6 mm disc and a 5 mm stem.
+The lower moment of inertia lets the same finger twist launch it faster (15.5 instead of 14.0 rev/s), and the tapered rim has about 21 % less air drag.
 
 `simulate.py` then checks the design with a full 6-DOF rigid-body simulation. The model includes:
 
@@ -58,12 +77,13 @@ The simulation stops when the rim touches the table.
 
 ```bash
 pip install -r requirements.txt
-python design.py                                         # optimise and write Vortex_<VERSION>.3mf
 python server.py 8765 &                                  # local viewer server
-python simulate.py vortex_pre3-V1_props.json run_pre3-V1 &   # simulate the design
+python evolve.py 07:15                                   # evolve until 07:15, then write Vortex_<VERSION>.3mf
+# open http://127.0.0.1:8765/evolution.html              (live evolution)
+python simulate.py vortex_V1_props.json run_V1 &   # simulate the design
 python simulate.py old run_old &                         # simulate the reference top
-# open http://127.0.0.1:8765/viewer.html?run=run_pre3-V1&cmp=run_old   (live 3D view)
-python simulate.py vortex_pre3-V1_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
+# open http://127.0.0.1:8765/viewer.html?run=run_V1   (live 3D view)
+python simulate.py vortex_V1_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
 ```
 
 Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved next to the files as `<run>.webm`.
@@ -77,13 +97,15 @@ Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved ne
 
 ## Versions
 
-Versions are named `preN-VM`, meaning candidate N of version M. The version number M goes up only after a real print has been tested and approved. For example, `pre1-V1` and `pre2-V1` are candidates for V1.
+Versions are named `preN-VM`, meaning candidate N of version M. The version number M goes up only after a real print has been tested and approved, and then the name is just `VM`.
+Each new version is published automatically on GitHub Releases with its 3MF: candidates as pre-releases, approved versions as full releases.
 
-| Version | Simulated spin time | Notes |
+| Version | Spin time | Notes |
 |---|---|---|
-| pre1-V1 | 188.6 s (175.0 s under the pre2 model) | first optimised design |
-| pre2-V1 | 190.5 s | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
-| pre3-V1 | 204.9 s | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
+| pre1-V1 | 188.6 s simulated (175.0 s under the pre2 model) | first optimised design |
+| pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
+| pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
+| V1 | **165 s measured** (2:45, real print on a P1S); 196 s simulated as printed, 223.2 s ideal | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
 
 ## License
 

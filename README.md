@@ -10,14 +10,13 @@ Current version: **V1**, the first shape found by evolution, printed and tested.
 | | Vortex V1 |
 |---|---|
 | **Measured spin time (real print, P1S, finger launch, wooden table)** | **2:45 (165 s)** |
-| Simulated, as printed (weight and balance from the G-code) | 196 s |
-| Simulated, ideal perfectly balanced top | 223.2 s |
-| Same, hard launch (8° tilt, sideways push) | 211.0 s; tilts to 8.9° at most, so the rim never touches |
-| 30 different launches (2° to 10° tilt, pushes, weak twists) | 204 s on average, 166 s at worst, never falls early |
+| Simulated, as printed (weight and balance from the G-code), calibrated model | 165 s; 173 s for an ideal perfectly balanced top |
+| Hard launch (8° tilt, sideways push) | 112 s; tilts to 9.2° at most, so the rim never touches |
+| 30 different launches (2° to 10° tilt, pushes, weak twists) | 123 s on average, 30 s at worst (a launch with a 10° tilt and a push can end early) |
 | Diameter × height | 62.6 × 27.9 mm |
 | Mass (PLA, 100 % infill) | 21.5 g designed, 23.4 g as printed |
 | Launch speed (finger twist) | 15.5 rev/s |
-| Falls at | 2.8 rev/s |
+| Falls at | 3.3 rev/s |
 
 ## Print it
 
@@ -35,7 +34,7 @@ Open `Vortex_V1.3mf` in Bambu Studio (choose "Open as project"). It works on any
 Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.24 and the supports are on. OrcaSlicer and PrusaSlicer were not tested.
 
 `python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
-In that check V1 spins about 196 s, against 216 s for the ideal model; the real print spun 165 s.
+With the calibrated model that check gives 165 s, which is what the real print spun.
 
 ## How the design was made
 
@@ -88,11 +87,25 @@ python simulate.py vortex_V1_props.json run_hard - 8 0.08   # hard launch: 8 deg
 
 Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved next to the files as `<run>.webm`.
 
+## Model calibration
+
+The model has two uncertain numbers: how much air drag the top really has, and how much friction its printed tip has. `calibrate.py` fits both to real prints, spun by hand and timed with a watch:
+
+| Top | Real | Model |
+|---|---|---|
+| the first top, ideal body | 2:22 (142 s) | 142 s |
+| Vortex V1, as printed | 2:45 (165 s) | 165 s |
+
+The fit multiplies the air drag by 0.68 and the tip friction by 2.7 (`AIR_SCALE`, `PIVOT_SCALE` in `design.py`). Before it, the model gave 123 s for the first top (too low) and 202 s for V1 (too high).
+Every later print should be added to `calibrate.py`, so the model gets more exact.
+
+Check that was not used in the fit: a worse launch of V1 spun 2:15 (135 s). The model gives 112 s to 165 s for V1 depending on the launch (a weak twist gives about 132 s), so this is inside its range.
+
 ## Limits of the model
 
-- The model assumes a perfectly balanced print. A real print has small imbalances that shorten the spin.
-- The finger launch limits are estimates, not measurements.
-- Laminar drag formulas are accurate to roughly ±20 %.
+- Two prints fix two numbers, so there is nothing left to test the calibration against yet. The next print will show how good it is.
+- The finger launch is the same estimate for every top (a limit on stem speed and energy). A weaker or stronger twist moves V1 by about 4 % per 10 % of launch energy.
+- The balance of a real print is taken from the G-code. Real printers differ a little from it.
 - Compare designs by their relative difference, which is more reliable than the absolute seconds.
 
 ## Versions
@@ -100,12 +113,12 @@ Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved ne
 Versions are named `preN-VM`, meaning candidate N of version M. The version number M goes up only after a real print has been tested and approved, and then the name is just `VM`.
 Each new version is published automatically on GitHub Releases with its 3MF: candidates as pre-releases, approved versions as full releases.
 
-| Version | Spin time | Notes |
+| Version | Spin time (rows before V1: the uncalibrated model) | Notes |
 |---|---|---|
 | pre1-V1 | 188.6 s simulated (175.0 s under the pre2 model) | first optimised design |
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
-| V1 | **165 s measured** (2:45, real print on a P1S); 196 s simulated as printed, 223.2 s ideal | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
+| V1 | **165 s measured** (2:45, real print on a P1S); the model was calibrated to it (165 s as printed, 173 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
 
 ## License
 

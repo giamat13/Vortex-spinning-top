@@ -1,0 +1,27 @@
+name: stop-pre2-V2-evolution
+on:
+  push:
+    branches: [pre2-V2]
+    paths:
+      - '.github/workflows/stop-pre2-V2.yml'
+permissions:
+  actions: write
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel queued and running pre2-V2 evolution jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run list --repo giamat13/Vortex-spinning-top \
+            --workflow evolve-pre2-V2.yml --branch pre2-V2 --limit 100 \
+            --json databaseId,status \
+            --jq '.[] | select(.status == "queued" or .status == "in_progress") | .databaseId' |
+          while IFS= read -r id; do
+            [ -n "$id" ] || continue
+            echo "Cancelling evolution run $id"
+            gh run cancel "$id" --repo giamat13/Vortex-spinning-top
+          done

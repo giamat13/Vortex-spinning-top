@@ -27,9 +27,9 @@ GRIP_WALL = 0.8              # the grip is a tube with this wall (2 lines of a 0
 MIN_TOUCH = 13.5             # deg, least tilt at which the body may touch the table (12 was too low for a hand launch: issue #1)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
-AIR_SCALE, PIVOT_SCALE = 0.670, 3.237   # calibrated by calibrate.py on three real prints (old top 142 s, V1 155 s, pre4-V2 150 s): air drag and tip friction multipliers
-# Print variation measured by slicing pre3-V2 for a P1S (printcheck.py, zig-zag infill); V1 gave m 1.087, e 87 um.
-PRINT = dict(m=1.13, I1=1.07, I3=1.067, l=0.992, e=80e-6)
+AIR_SCALE, PIVOT_SCALE = 0.583, 3.805   # calibrated by calibrate.py on the old top (142 s) and V1 (155 s), both launched the reference way
+# As printed vs CAD, from the sliced P1S G-code of V1 and pre4-V2 (printcheck.py): both agree within 0.1 %.
+PRINT = dict(m=1.016, I1=1.016, I3=1.016, l=0.97, e=6e-6)
 EDGE_R, FILLET_R, MIN_T = 0.55, 1.0, 1.2   # edge rounding, inner fillets, thinnest wall (mm; 1.2 = 5 layers of 0.24, a lighter inner disc)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses

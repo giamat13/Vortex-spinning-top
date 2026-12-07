@@ -4,6 +4,9 @@ on:
     branches: [pre2-V2]
     paths:
       - '.github/workflows/stop-pre2-V2.yml'
+concurrency:
+  group: evolve-pre2-V2
+  cancel-in-progress: true
 permissions:
   actions: write
 jobs:

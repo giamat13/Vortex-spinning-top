@@ -45,7 +45,7 @@ pre5-V2 aims to be as easy to spin as pre4-V2 and to hold up on a rough wooden t
 **What is new:**
 - **The printed model** ([below](#the-printed-model)): the design is now judged on the top rebuilt from the G-code, not on the CAD solid. It showed that where the layers fall matters by up to 13 s.
 - **Layer phase:** the grip is 16.10 mm instead of 16.00 mm, so the last layer of the tip is a small dot (a 0.25 mm tip, not 0.48 mm) and the layer steps lower the rim clearance only to 12.6° (12.0° at 16.00 mm). The good window is 16.07 to 16.14 mm; the middle was chosen.
-- **A cooling pillar:** a throw-away tube printed beside the top. The printer visits it every layer, so each tiny tip layer cools for about 10 s instead of 1–2 s (an 8 mm tube printed at 20 mm/s). A tip printed hot comes out soft and rounded. Throw the pillar away after printing.
+- **Cooling pauses:** before each of the last 4 mm of layers the nozzle parks aside for 8 s, so the tiny tip layers cool before the next one. It is stored in the 3MF as custom G-code per layer and uses no filament. A tip printed hot comes out soft and rounded.
 - **Thicker tip stick:** 3.6 mm (pre4-V2: 2.8 mm).
 - **Concentric infill again:** the switch to zig-zag in pre4-V2 rested on a bug in `printcheck.py` (it counted the filament pushed back after every retraction as printed plastic, about 10 % of the mass, at the seam points). Fixed; on the printed model both patterns balance the same.
 - **Shape:** 61.9 mm diameter, 12.1 g CAD, 12.3 g printed. It is almost the pre4-V2 shape: the hand search found only +0.3 s more.
@@ -168,7 +168,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V2 | **173.1 s final-mesh simulated estimate** on the normal 4° launch (CMA-ES search best: 173.8 s); 159.3 s mean over four final-mesh launches. Not physically printed; 180 s target not yet verified. | Optimised candidate, watertight mesh, 59.55 mm diameter, 12.55 g CAD. |
 | pre3-V2 | **170.9 s final-mesh simulated estimate** on the normal 4° launch; 142.5 s on the hard 8° launch (pre2-V2: 130.6 s); 160.7 s mean over four launches. Not physically printed. | Easy to spin (issue #1): 7 mm hollow grip, 16 mm long; tip on a 4 mm stick; body touches the table at 13.5° instead of 12°; 1.2 mm inner disc. 62.6 mm diameter, 13.3 g CAD. |
 | pre4-V2 | **150 s measured** (2:30, rough wooden table; 163 s on smooth marble). Predicted before printing: 168.0 s. | Same comfort as pre3-V2; zig-zag infill and 0.28 mm layers halve the print imbalance; 60.3 mm diameter, 12.5 g CAD. |
-| pre5-V2 | **188 s printed-model simulation** on the reference 4° launch (pre4-V2 on the same model: 188 s; measured 150 s by other hands); 148 s on the hard launch, 157 s on rough wood. Not physically printed. | Same comfort; judged on the printed model; layer phase set by a 16.10 mm grip for a sharp printed tip; cooling pillar for a clean tip; 3.6 mm tip stick; concentric infill. 61.9 mm diameter, 12.1 g CAD. |
+| pre5-V2 | **188 s printed-model simulation** on the reference 4° launch (pre4-V2 on the same model: 188 s; measured 150 s by other hands); 148 s on the hard launch, 157 s on rough wood. Not physically printed. | Same comfort; judged on the printed model; layer phase set by a 16.10 mm grip for a sharp printed tip; cooling pauses for a clean tip; 3.6 mm tip stick; concentric infill. 61.9 mm diameter, 12.1 g CAD. |
 
 ### Dreidel versions (part of V1, not printed)
 

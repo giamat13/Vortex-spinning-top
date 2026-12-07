@@ -167,15 +167,23 @@ def export_view_mesh(mesh, l_mm, path):
         np.array([len(P)], np.uint32).tofile(f); P.astype(np.float32).tofile(f); np.repeat(col, 3, 0).tofile(f)
 
 
+def tip_pauses(H):
+    """custom_gcode_per_layer.xml: before every tip layer the nozzle parks 45 mm aside and waits TIP_WAIT s, so the
+    tiny layer below cools instead of being printed on while hot (a soft, rounded tip spins worse). Uses no filament."""
+    lh = float(BAMBU_PROCESS['layer_height'])
+    out = ''
+    for z in np.arange(float(BAMBU_PROCESS['initial_layer_print_height']), H + lh / 2, lh):
+        if z < H - TIP_STICK: continue
+        g = '&#10;'.join(['; tip cooling pause', f'G1 Z{z + 2:.2f} F600', 'G1 X173 Y128 F30000', 'M400', f'G4 S{TIP_WAIT}'])
+        out += f'<layer top_z="{z:.2f}" type="4" extruder="1" color="" extra="{g}" gcode="{g}"/>'
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer><plate><plate_info id="1"/>'
+            + out + '<mode value="SingleExtruder"/></plate></custom_gcodes_per_layer>')
+
+
 def export_3mf(mesh, path):
-    """Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS; bambu_project() then adds printer and process).
-    Object 2 is a throw-away cooling pillar beside the top: the printer goes to it every layer, so the tiny
-    tip layers get time to cool under the fan instead of being printed hot (a soft, rounded tip spins worse)."""
-    H = mesh.extents[2]
-    pillar = trimesh.creation.annulus(r_min=PILLAR_R - PILLAR_WALL, r_max=PILLAR_R, height=H + 0.6, sections=48)
-    pillar.apply_translation([0, 0, (H + 0.6) / 2])
-    objs = [(NAME, mesh, BAMBU_PROCESS, 128), ('cooling pillar - throw away', pillar, dict(BAMBU_PROCESS, enable_support='0', **PILLAR_SPEED),
-                                                128 + mesh.extents[0] / 2 + PILLAR_R + 10)]
+    """Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS; bambu_project() then adds printer and process)
+    and the cooling pauses of the tip layers."""
+    objs = [(NAME, mesh, BAMBU_PROCESS, 128)]
     res, build, cfg = '', '', '<?xml version="1.0" encoding="UTF-8"?>\n<config>'
     for i, (name, m, settings, x) in enumerate(objs, 1):
         v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in m.vertices)
@@ -198,15 +206,14 @@ def export_3mf(mesh, path):
                    '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
         z.writestr('3D/3dmodel.model', model)
         z.writestr('Metadata/model_settings.config', cfg)
+        z.writestr(PAUSES, tip_pauses(mesh.extents[2]))
 
 
 # print settings for a balanced top (stored on the model by export_3mf); bambu_project() makes a full P1S project of it for printcheck.py
 BAMBU_EXE = r'C:\Program Files\Bambu Studio\bambu-studio.exe'
 BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system', 'BBL')
-PILLAR_R, PILLAR_WALL = 8.0, 1.6   # mm, the cooling pillar tube
-# the pillar is printed slowly: every tip layer then cools for ~9 s (a fast 5 mm pillar gave only 1-2 s)
-PILLAR_SPEED = {k: '20' for k in ('outer_wall_speed', 'inner_wall_speed', 'sparse_infill_speed', 'internal_solid_infill_speed',
-                                  'gap_infill_speed', 'top_surface_speed')}
+TIP_WAIT = 8                 # s, cooling pause before each tip layer
+PAUSES = 'Metadata/custom_gcode_per_layer.xml'
 BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
 BAMBU_PROCESS = {
     'sparse_infill_density': '100%',                     # the spin time depends on a heavy rim
@@ -215,7 +222,7 @@ BAMBU_PROCESS = {
     'seam_position': 'random',                           # no seam line on one side, so no imbalance
     'enable_support': '1', 'support_type': 'tree(auto)',  # under the disc and rim (printed stem down)
     'brim_type': 'outer_only', 'brim_width': '5',        # the stem footprint is small
-    'layer_height': '0.28',                              # printed model of pre5-V2: 0.28 gives a sharper last tip layer than 0.20 (0.27 vs 0.46 mm)
+    'layer_height': '0.28', 'initial_layer_print_height': '0.2',                             # printed model of pre5-V2: 0.28 gives a sharper last tip layer than 0.20 (0.27 vs 0.46 mm)
     # slow and gentle: time does not matter, a clean print does
     'outer_wall_speed': '40', 'inner_wall_speed': '60', 'sparse_infill_speed': '60', 'internal_solid_infill_speed': '60',
     'top_surface_speed': '40', 'support_speed': '60', 'initial_layer_speed': '25', 'initial_layer_infill_speed': '40',
@@ -250,8 +257,12 @@ def bambu_project(path, presets=None):
         out = os.path.join(tmp, 'project.3mf')
         subprocess.run([BAMBU_EXE, '--load-settings', f"{files['machine']};{files['process']}",
                         '--load-filaments', ';'.join([files['filament']] * n_ext), '--export-3mf', out, os.path.abspath(path)], timeout=300, check=True, cwd=tmp)   # cwd: its result.json stays in tmp
+        with zipfile.ZipFile(path) as z:
+            pauses = z.read(PAUSES) if PAUSES in z.namelist() else None
         with zipfile.ZipFile(out) as zi, zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as zo:
+            if pauses: zo.writestr(PAUSES, pauses)
             for it in zi.infolist():
+                if pauses and it.filename == PAUSES: continue
                 data = zi.read(it.filename)
                 if it.filename == 'Metadata/project_settings.config':   # the GUI keeps only the settings listed here as changed
                     cfg = json.loads(data); cfg['different_settings_to_system'][0] = ';'.join(sorted(BAMBU_PROCESS))

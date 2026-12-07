@@ -117,7 +117,7 @@ def printed_props(path, props, mesh_out=None):
     Returns (props, CM offset from the tip axis in um)."""
     gcode, cfg = slice_3mf(path)
     P = deposits(gcode)
-    ids, fil = np.unique(P[:, 6], return_inverse=True); P = P[fil == np.bincount(fil, P[:, 3]).argmax()]   # the top, not the cooling pillar
+    ids, fil = np.unique(P[:, 6], return_inverse=True); P = P[fil == np.bincount(fil, P[:, 3]).argmax()]   # only the biggest object on the plate
     rho = float(cfg['filament_density'][0]) * 1e3                       # kg/m^3
     dm = P[:, 3] * np.pi * (float(cfg['filament_diameter'][0]) / 2) ** 2 * 1e-9 * rho   # kg
     xyz = P[:, :3] * 1e-3

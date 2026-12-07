@@ -27,7 +27,7 @@ def deposits(gcode):
     """Points (x, y, z mm) with the filament length (mm) laid there, for every extrusion of the part.
     Lines and arcs are cut into ~0.5 mm pieces; z is the middle of the layer."""
     assert 'M83' in gcode, 'expects relative extrusion (Bambu default)'
-    out, x, y, z, lh, part = [], 0.0, 0.0, 0.0, 0.2, False
+    out, x, y, z, lh, part, debt = [], 0.0, 0.0, 0.0, 0.2, False, 0.0
     for line in gcode.splitlines():
         if line.startswith('; FEATURE:'): part = not any(k in line.lower() for k in NOT_PART)
         elif line.startswith('; Z_HEIGHT:'): z = float(line[11:])
@@ -35,6 +35,8 @@ def deposits(gcode):
         if not line.startswith(('G0 ', 'G1 ', 'G2 ', 'G3 ')): continue
         v = dict(NUM.findall(line.split(';')[0]))
         nx, ny, e = float(v.get('X', x)), float(v.get('Y', y)), float(v.get('E', 0))
+        if e < 0: debt -= e                                       # retracted filament (also during wipes)
+        elif debt > 0: e, debt = max(0.0, e - debt), max(0.0, debt - e)   # re-priming the retraction lays no plastic
         if e > 0 and part:
             if line[:2] in ('G2', 'G3'):                          # arc around (x + I, y + J)
                 cx, cy = x + float(v.get('I', 0)), y + float(v.get('J', 0))

@@ -172,10 +172,10 @@ def export_3mf(mesh, path):
     Object 2 is a throw-away cooling pillar beside the top: the printer goes to it every layer, so the tiny
     tip layers get time to cool under the fan instead of being printed hot (a soft, rounded tip spins worse)."""
     H = mesh.extents[2]
-    pillar = trimesh.creation.annulus(r_min=PILLAR_R - 1.2, r_max=PILLAR_R, height=H + 0.6, sections=48)
+    pillar = trimesh.creation.annulus(r_min=PILLAR_R - PILLAR_WALL, r_max=PILLAR_R, height=H + 0.6, sections=48)
     pillar.apply_translation([0, 0, (H + 0.6) / 2])
-    objs = [(NAME, mesh, BAMBU_PROCESS, 128), ('cooling pillar - throw away', pillar, dict(BAMBU_PROCESS, enable_support='0'),
-                                                128 + mesh.extents[0] / 2 + 15)]
+    objs = [(NAME, mesh, BAMBU_PROCESS, 128), ('cooling pillar - throw away', pillar, dict(BAMBU_PROCESS, enable_support='0', **PILLAR_SPEED),
+                                                128 + mesh.extents[0] / 2 + PILLAR_R + 10)]
     res, build, cfg = '', '', '<?xml version="1.0" encoding="UTF-8"?>\n<config>'
     for i, (name, m, settings, x) in enumerate(objs, 1):
         v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in m.vertices)
@@ -203,7 +203,10 @@ def export_3mf(mesh, path):
 # print settings for a balanced top (stored on the model by export_3mf); bambu_project() makes a full P1S project of it for printcheck.py
 BAMBU_EXE = r'C:\Program Files\Bambu Studio\bambu-studio.exe'
 BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system', 'BBL')
-PILLAR_R = 5.0               # mm, outer radius of the cooling pillar (a 1.2 mm tube)
+PILLAR_R, PILLAR_WALL = 8.0, 1.6   # mm, the cooling pillar tube
+# the pillar is printed slowly: every tip layer then cools for ~9 s (a fast 5 mm pillar gave only 1-2 s)
+PILLAR_SPEED = {k: '20' for k in ('outer_wall_speed', 'inner_wall_speed', 'sparse_infill_speed', 'internal_solid_infill_speed',
+                                  'gap_infill_speed', 'top_surface_speed')}
 BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
 BAMBU_PROCESS = {
     'sparse_infill_density': '100%',                     # the spin time depends on a heavy rim

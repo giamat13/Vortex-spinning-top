@@ -38,16 +38,11 @@ With the calibrated model that check gives 155 s, which is what the real print s
 
 ## pre2-V2 candidate (in progress)
 
-The current candidate was refined from the branch's independent V2 seed using the branch's 6-DOF equations and the standard finger-launch profiles. The closed revolved mesh is **56.78 mm diameter × 25.26 mm high**, with **12.14 g CAD mass**, a **12.00°** body-clearance angle, and 7,680 triangular faces. The mesh is watertight.
+The current candidate is the best genome saved by the four-launch CMA-ES search. The search best scored 173.8 s on the normal launch; the final watertight mesh re-check gives 173.1 s with the same as-printed correction model. The exported revolved mesh is **59.55 mm diameter × 25.11 mm high**, with **12.55 g CAD mass**, a **12.00°** body-clearance angle, and 7,424 triangular faces. The mesh is watertight.
 
 The normal launch is **4° tilt, 0.03 m/s sideways push, full finger-twist energy**. With the V1 P1S G-code print corrections (mass ×1.087, I1 ×1.061, I3 ×1.051, axial centre-of-mass distance ×0.980 and 87 µm eccentricity), the 6-DOF simulation gives:
 
-| Launch | Initial tilt | Side push | Estimated spin |
-|---|---:|---:|---:|
-| Gentle | 3° | 0.02 m/s | 172.8 s |
-| **Normal** | **4°** | **0.03 m/s** | **171.9 s** |
-| Hard | 8° | 0.08 m/s | 129.1 s |
-| Weak twist | 5° | 0.05 m/s | 158.3 s |
+| Launch | Initial tilt | Side push | Estimated spin |\n|---|---:|---:|---:|\n| Gentle | 3° | 0.02 m/s | 174.0 s |\n| **Normal** | 4° | 0.03 m/s | 173.1 s |\n| Hard | 8° | 0.08 m/s | 130.6 s |\n| Weak twist | 5° | 0.05 m/s | 159.3 s |
 
 The four-launch mean is **158.0 s**. The normal launch is about **2.5 s better** than the starting pre2-V2 seed under the same print correction, but it does **not** reach the 180 s target. The ideal CAD body without print-mass corrections or eccentricity simulates at **182.0 s** on the normal launch; that is a theoretical balanced-body result, not a realistic P1S prediction.
 
@@ -142,7 +137,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
-| pre2-V2 | **171.9 s simulated as-printed estimate** on the normal 4° launch; 158.0 s mean over four launches. Ideal CAD normal launch: 182.0 s. Not physically printed; 180 s as-printed target not yet reached. | Revised 56.78 mm candidate, 12.14 g CAD; P1S corrections estimated from V1 G-code. |
+| pre2-V2 | **173.1 s final-mesh simulated estimate** on the normal 4° launch (CMA-ES search best: 173.8 s); 159.3 s mean over four final-mesh launches. Not physically printed; 180 s target not yet verified. | Optimised candidate, watertight mesh, 59.55 mm diameter, 12.55 g CAD. |
 
 ### Dreidel versions (part of V1, not printed)
 

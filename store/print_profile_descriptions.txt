@@ -1,8 +1,0 @@
-Print Profile Description: NGHP
--------------------------------
-Print settings for the NGHP dreidel version of Vortex V1 ("a great miracle happened here": nun, gimel, he, pe). Same settings as V1: PLA, 0.24 mm layer height, 100 % concentric infill, tree supports, 5 mm brim. The four letters are a separate part, recessed 0.4 mm into the rim, so they can be printed in another colour or left as a groove. The letters remove only 0.05 % of the mass, so the spin should match V1.
-
-
-Print Profile Description: NGHSH
---------------------------------
-Print settings for the NGHSH dreidel version of Vortex V1 ("a great miracle happened there": nun, gimel, he, shin). Same settings as V1: PLA, 0.24 mm layer height, 100 % concentric infill, tree supports, 5 mm brim. The four letters are a separate part, recessed 0.4 mm into the rim, so they can be printed in another colour or left as a groove. The letters remove only 0.05 % of the mass, so the spin should match V1.

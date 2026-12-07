@@ -15,6 +15,8 @@ from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME, as_pr
 from simulate import spin_test, run
 
 LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
+NORMAL_WEIGHT = 0.75   # prioritise the normal 4-degree finger launch; keep 25% weight on all-launch robustness
+TARGET_SPIN = 180.0    # seconds: 3-minute design target
 STATE, BASE = f'evo_{VERSION}.json', 'V1:vortex_V1_props.json'   # from git history (tag V1)
 
 
@@ -30,8 +32,9 @@ def fitness(x):
         if d is None:
             return 0.0, None
         times = exam(d)
+        score = NORMAL_WEIGHT * times[1] + (1 - NORMAL_WEIGHT) * float(np.mean(times))
         xy = np.round(np.array(d['p'].simplify(0.05).exterior.coords), 2).tolist()
-        return float(np.mean(times)), dict(times=[round(t, 1) for t in times], m=round(d['m'] * 1e3, 2),
+        return float(score), dict(times=[round(t, 1) for t in times], score=round(score, 1), m=round(d['m'] * 1e3, 2),
                                            touch=round(d['touch'], 2), outline=xy)
     except Exception:
         return 0.0, None
@@ -69,9 +72,14 @@ def main(until):
     end += datetime.timedelta(days=end <= now)
     seed = json.load(open(f'seed_{VERSION}.json'))
     base = json.loads(subprocess.check_output(['git', 'show', BASE]))
-    state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
-        version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
-        baseline=dict(times=[round(t, 1) for t in exam(base)]), seed_outline=fitness(unit(seed))[1]['outline'])
+    if os.path.exists(STATE):
+        state = json.load(open(STATE))
+    else:
+        seed_x = unit(seed)
+        seed_reward, seed_details = fitness(seed_x)
+        state = dict(version=VERSION, evals=0, gen=0, restart=-1, hist=[],
+                     best=dict(reward=seed_reward, x=seed_x, genome=seed, found=0, restart=-1, **seed_details),
+                     baseline=dict(times=[round(t, 1) for t in exam(base)]), seed_outline=seed_details['outline'])
     state['baseline']['mean'] = float(np.mean(state['baseline']['times']))
     state['end'] = end.isoformat(timespec='minutes')
     rng = np.random.default_rng(len(state['hist']))
@@ -100,7 +108,7 @@ def main(until):
             if state['best'] is None or R[i] > state['best']['reward']:
                 state['best'] = dict(reward=float(R[i]), x=[float(v) for v in X[i]], genome=genome(X[i]),
                                      found=state['evals'], restart=k, **res[i][1])
-                print(f"champion {R[i]:.1f} s  (gen {state['gen']}, evals {state['evals']})", flush=True)
+                print(f"champion score {R[i]:.1f} s; normal launch {res[i][1]['times'][1]:.1f} s / {TARGET_SPIN:.0f} s target (gen {state['gen']}, evals {state['evals']})", flush=True)
             state['hist'].append([state['evals'], round(time.time() - t_start), round(float(R.max()), 2),
                                   round(float(np.median(R)), 2), round(state['best']['reward'], 2), k])
             if len(state['hist']) > 4000: state['hist'] = state['hist'][::2]

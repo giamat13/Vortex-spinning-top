@@ -8,14 +8,14 @@ refining the champion and exploring from a random shape with a larger population
 Run:  python evolve.py <until HH:MM>   (live page: http://127.0.0.1:8765/evolution.html)
       python evolve.py --finalize      (3MF + props from the champion saved so far)
 """
-import ctypes, datetime, json, os, sys, time
+import ctypes, datetime, json, os, subprocess, sys, time
 import multiprocessing as mp
 import numpy as np, cma
 from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME, as_printed
 from simulate import spin_test, run
 
 LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
-STATE, BASE = f'evo_{VERSION}.json', 'vortex_V1_props.json'
+STATE, BASE = f'evo_{VERSION}.json', 'V1:vortex_V1_props.json'   # from git history (tag V1)
 
 
 def exam(d):
@@ -68,7 +68,7 @@ def main(until):
     end = now.replace(hour=int(until[:2]), minute=int(until[3:]), second=0)
     end += datetime.timedelta(days=end <= now)
     seed = json.load(open(f'seed_{VERSION}.json'))
-    base = json.load(open(BASE))
+    base = json.loads(subprocess.check_output(['git', 'show', BASE]))
     state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
         version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
         baseline=dict(times=[round(t, 1) for t in exam(base)]), seed_outline=fitness(unit(seed))[1]['outline'])

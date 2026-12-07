@@ -5,7 +5,7 @@ Data: spin times measured by hand with a finger launch (normal launch, wooden ta
   Vortex V1 (as printed: mass and balance from the G-code):  2:35 = 155 s
 Run: python calibrate.py   -> prints AIR_SCALE and PIVOT_SCALE to put in design.py
 """
-import json, os
+import json, os, subprocess
 import numpy as np
 from scipy.optimize import least_squares
 import design
@@ -13,14 +13,9 @@ from simulate import OLD, spin_test
 from printcheck import printed_props
 
 REAL = {'old': 142.0, 'V1': 155.0}
-CACHE = 'vortex_V1_printed_props.json'
-
-
 def v1_printed():
-    if not os.path.exists(CACHE):
-        d, _ = printed_props('Vortex_V1.3mf', json.load(open('vortex_V1_props.json')))
-        json.dump(d, open(CACHE, 'w'), indent=1)
-    return json.load(open(CACHE))
+    # V1's files live only in git history (tag V1); the repo keeps one version
+    return json.loads(subprocess.check_output(['git', 'show', 'V1:vortex_V1_printed_props.json']))
 
 
 def model_times(x):

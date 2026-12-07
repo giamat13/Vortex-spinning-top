@@ -15,7 +15,7 @@ from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME, as_pr
 from simulate import spin_test, run
 
 LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
-NORMAL_WEIGHT = 0.75   # prioritise the normal 4-degree finger launch; keep 25% weight on all-launch robustness
+NORMAL_WEIGHT = 0.90   # prioritise the normal 4-degree finger launch; keep 10% weight on all-launch robustness
 TARGET_SPIN = 180.0    # seconds: 3-minute design target
 STATE, BASE = f'evo_{VERSION}.json', 'V1:vortex_V1_props.json'   # from git history (tag V1)
 

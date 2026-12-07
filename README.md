@@ -38,11 +38,22 @@ With the calibrated model that check gives 155 s, which is what the real print s
 
 ## pre2-V2 candidate (in progress)
 
-This branch starts directly from `main`. The previous `pre1-V2` geometry is used only as the initial seed for a new, independent V2 optimisation; this branch is not based on the `eitan` branch.
+The current candidate was refined from the branch's independent V2 seed using the branch's 6-DOF equations and the standard finger-launch profiles. The closed revolved mesh is **56.78 mm diameter × 25.26 mm high**, with **12.14 g CAD mass**, a **12.00°** body-clearance angle, and 7,680 triangular faces. The mesh is watertight.
 
-The design target is **at least 180 seconds (3 minutes) on the normal finger launch**. A preliminary closed mesh was evaluated with a local implementation matching `simulate.py`'s adaptive 6-DOF equations and the existing V1 P1S print corrections (including the 87 µm estimated centre-of-mass offset): **52.75 mm diameter × 25.78 mm high, 11.36 g CAD mass**. The four launch times were **169.9, 169.2, 126.9 and 155.9 s** (155.5 s mean). Under the same simulator, the pre1-V2 reference was 154.7 s mean. This is a small improvement, but **the 3-minute target has not been reached for the P1S estimate**. With a perfectly balanced ideal body (no print correction or eccentricity), the normal launch reached 181.5 s; that is not a realistic print claim. This preliminary comparison did not create the official `run_pre2-V2.bin`/`.json` files or open the live viewer; the repository's `simulate.py` viewer run is still outstanding.
+The normal launch is **4° tilt, 0.03 m/s sideways push, full finger-twist energy**. With the V1 P1S G-code print corrections (mass ×1.087, I1 ×1.061, I3 ×1.051, axial centre-of-mass distance ×0.980 and 87 µm eccentricity), the 6-DOF simulation gives:
 
-For the P1S, the starting print constraints remain PLA only, 100% concentric infill, concentric top/bottom surfaces, random seam, 0.24 mm layer height, tree supports, 5 mm brim, and slow outer-wall/infill speeds. These settings are starting constraints, not a claim that the new geometry has already been sliced or validated.
+| Launch | Initial tilt | Side push | Estimated spin |
+|---|---:|---:|---:|
+| Gentle | 3° | 0.02 m/s | 172.8 s |
+| **Normal** | **4°** | **0.03 m/s** | **171.9 s** |
+| Hard | 8° | 0.08 m/s | 129.1 s |
+| Weak twist | 5° | 0.05 m/s | 158.3 s |
+
+The four-launch mean is **158.0 s**. The normal launch is about **2.5 s better** than the starting pre2-V2 seed under the same print correction, but it does **not** reach the 180 s target. The ideal CAD body without print-mass corrections or eccentricity simulates at **182.0 s** on the normal launch; that is a theoretical balanced-body result, not a realistic P1S prediction.
+
+The P1S correction is still an estimate carried over from V1, not a slice of this geometry. This candidate has **not** been sliced in Bambu Studio and has **not** been physically printed or timed. After opening the 3MF in Bambu Studio, verify the P1S 0.4 mm nozzle, PLA, 0.24 mm layer height, 100% concentric infill, concentric top/bottom, random seam, tree supports and 5 mm brim, then run `printcheck.py` against the resulting G-code. The actual print balance and spin time may differ materially from the 87 µm estimate.
+
+The candidate's gene vector is stored in `seed_pre2-V2.json`. Run `python finalize_seed.py` to regenerate the watertight mesh, properties and 3MF from that seed. The 3-minute target remains an optimisation goal, not a claimed result.
 
 Do not call this V2 until a real print has been tested and approved. The measured reference remains V1 at 155 s.
 
@@ -55,7 +66,7 @@ The underside follows the clearance cone from the tip, so all the mass sits as l
 
 1. Each generation makes random changes to the genes.
 2. Every child is spun in the full 6-DOF simulation (below) under 4 finger launches: gentle, normal, hard, and a weak twist.
-3. The reward gives 75% weight to the normal 4° finger launch and 25% to the mean over all four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
+3. The reward gives 90% weight to the normal 4° finger launch and 10% to the mean over all four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
 4. The strategy learns from the ranking which kinds of change pay off and steers its next mutations that way.
 5. When it stops improving, it restarts. Restarts alternate between refining the champion and exploring from a random shape with a larger population.
 
@@ -131,7 +142,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
-| pre2-V2 | In progress; 180 s target. No new simulation or print result is claimed yet. | New V2 optimisation started from the pre1-V2 seed, on a branch created directly from main. |
+| pre2-V2 | **171.9 s simulated as-printed estimate** on the normal 4° launch; 158.0 s mean over four launches. Ideal CAD normal launch: 182.0 s. Not physically printed; 180 s as-printed target not yet reached. | Revised 56.78 mm candidate, 12.14 g CAD; P1S corrections estimated from V1 G-code. |
 
 ### Dreidel versions (part of V1, not printed)
 

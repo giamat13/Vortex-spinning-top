@@ -4,6 +4,7 @@
 - The evolution (`evolve.py`) has its own live page: `http://127.0.0.1:8765/evolution.html`.
 - Give every long command a timeout so nothing hangs.
 - Goal of Vortex: the longest possible spin time without falling. PLA only, spun by fingers.
+- Comfort is a requirement, not a tuning target (issue #1): the top must be easy to spin by hand, and the spin time must stay at least 170 s on the normal launch. Keep the comfort features in `design.py` as fixed constants, not genes, so the evolution cannot trade them away: grip radius `GRIP_R` 3.5 mm (7 mm thick) and `GRIP` 16 mm free above the body, hollow with `GRIP_WALL`; a tip stick `TIP_STICK` 4 mm; body clearance `MIN_TOUCH` 13.5 deg or more. Check these after any shape change, and do not lower a comfort value to gain spin time without asking the user.
 - Open source, MIT license, author GIAMAT13.
 - Versions are named `preN-VM` (for example pre1-V1, then pre2-V1). Never raise the V number yourself; it goes up only after the user approves a real print. Each new attempt raises N. Keep `VERSION` in design.py, the file names and the README versions table in sync.
 - Naming (the user's rule): a real version is `V<integer>`. Fixes to parts, colours or files of an approved version (no new design) are `V<N>.1`, `V<N>.2`. A new design is the next integer: the next one is **V2**, with candidates `pre1-V2`, `pre2-V2`, ...

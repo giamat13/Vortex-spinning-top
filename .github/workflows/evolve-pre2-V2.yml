@@ -45,7 +45,7 @@ jobs:
           state = json.loads(Path('evo_pre2-V2.json').read_text())
           best = state['best']
           times = best['times']
-          Path('seed_pre2-V2.json').write_text(json.dumps(best['genome'], indent=2) + '\\n')
+          Path('seed_pre2-V2.json').write_text(json.dumps(best['genome'], indent=2) + '\n')
           readme = Path('README.md')
           text = readme.read_text()
           old = next(line for line in text.splitlines() if line.startswith('| pre2-V2 |'))

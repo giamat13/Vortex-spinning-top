@@ -44,6 +44,10 @@ jobs:
           state_path = Path(f'evo_{VERSION}.json')
           state = json.loads(state_path.read_text())
           best = state['best']
+          search_times = list(best.get('times', []))
+          search_reward = float(best.get('reward', 0.0))
+          best['search_times'] = search_times
+          best['search_reward'] = search_reward
           genome = best['genome']
 
           # Rebuild the actual export mesh from the best genome captured at 173.8 s.
@@ -65,6 +69,8 @@ jobs:
           best['touch'] = round(d['touch'], 2)
           mesh = trimesh.load(f'vortex_{VERSION}_preview.stl', force='mesh')
           state['final'] = dict(times=times, mean=float(np.mean(times)),
+                                search_times=search_times,
+                                search_normal_s=search_times[1],
                                 score=float(score), m_ideal=d['m'],
                                 m_print_est=printed['m'], l=printed['l'],
                                 touch=d['touch'], wc=printed['wc'],
@@ -83,8 +89,9 @@ jobs:
           row = next(line for line in text.splitlines()
                      if line.startswith(f'| {VERSION} |'))
           mean = float(np.mean(times))
-          new_row = (f'| {VERSION} | **{times[1]:.1f} s simulated as-printed estimate** '
-                     f'on the normal 4° launch; {mean:.1f} s mean over four launches. '
+          new_row = (f'| {VERSION} | **{times[1]:.1f} s final-mesh simulated estimate** '
+                     f'on the normal 4° launch (CMA-ES search best: {search_times[1]:.1f} s); '
+                     f'{mean:.1f} s mean over four final-mesh launches. '
                      f'Not physically printed; 180 s target not yet verified. | '
                      f'Optimised candidate, watertight mesh, {state["final"]["diameter_mm"]:.2f} mm diameter, '
                      f'{state["final"]["m_ideal"]*1000:.2f} g CAD. |')
@@ -95,6 +102,8 @@ jobs:
           section = text[section_start:section_end]
           import re
           desc = (f'The current candidate is the best genome saved by the four-launch CMA-ES search. '
+                  f'The search best scored {search_times[1]:.1f} s on the normal launch; the final watertight mesh '
+                  f're-check gives {times[1]:.1f} s with the same as-printed correction model. '
                   f'The exported revolved mesh is **{state["final"]["diameter_mm"]:.2f} mm diameter × '
                   f'{state["final"]["height_mm"]:.2f} mm high**, with **{state["final"]["m_ideal"]*1000:.2f} g '
                   f'CAD mass**, a **{d["touch"]:.2f}°** body-clearance angle, and '
@@ -114,10 +123,11 @@ jobs:
               rows.append(f'| {label} | {tilt} | {push} | {t:.1f} s |')
           section = section[:table_start] + '\\n'.join(rows) + section[table_end:]
 
-          mean_text = (f'The four-launch mean is **{mean:.1f} s**. The normal-launch estimate is '
-                       f'**{times[1]:.1f} s** with the V1-derived P1S print corrections. '
-                       f'This is the saved optimisation result, not a physical spin test, and it remains '
-                       f'below the 180 s target.')
+          mean_text = (f'The four-launch mean on the final watertight mesh is **{mean:.1f} s**. '
+                       f'The search itself reported **{search_times[1]:.1f} s** for the normal launch; '
+                       f'the exact final-mesh re-check gives **{times[1]:.1f} s** with the V1-derived P1S '
+                       f'print corrections. Neither value is a physical spin test; the final-mesh result '
+                       f'remains below the 180 s target.')
           section = re.sub(r'The four-launch mean is .*?(?=\\n\\nThe P1S correction)',
                            mean_text, section, count=1, flags=re.S)
           text = text[:section_start] + section + text[section_end:]

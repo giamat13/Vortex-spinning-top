@@ -24,7 +24,7 @@ OLD = dict(name='old top', mesh=None, m=9.35e-3, I1=2.58e-6, I3=4.96e-6, l=13.33
 
 @nb.njit(cache=True)
 def rhs(Y, P, D):
-    m, I1, I3, L, kp, ka, k2, mu, crr, ex = P[0], P[1], P[2], P[3], P[4], P[5], P[6], P[7], P[8], P[9]
+    m, I1, I3, L, kp, ka, k2, mu, crr, ex, TIP_R = P[0], P[1], P[2], P[3], P[4], P[5], P[6], P[7], P[8], P[9], P[10]
     qw, qx, qy, qz = Y[6], Y[7], Y[8], Y[9]
     n = sqrt(qw * qw + qx * qx + qy * qy + qz * qz); qw /= n; qx /= n; qy /= n; qz /= n
     o0, o1, o2 = Y[10], Y[11], Y[12]                                   # body angular velocity
@@ -127,12 +127,13 @@ def rot(q):
 def setup(d, spin_rps=None, mu=0.3, c_rr=0.003, tilt0=4.0, v0=0.03, energy=1.0):
     """Parameter vector and launch state. Finger launch: limited by stem surface speed and by energy
     (energy < 1 = a weaker twist)."""
-    m, I3, L = d['m'], d['I3'], d['l'] - TIP_R
+    tr = d.get('tip_r', TIP_R)                            # printed tip radius (printcheck.py), else the design value
+    m, I3, L = d['m'], d['I3'], d['l'] - tr
     e = d.get('e', 0.0)                                   # centre of mass off the axis (imbalance of a real print), m
-    P = np.array([m, d['I1'], I3, L, pivot_torque(m, mu) / (m * G), design.AIR_SCALE * d['k_air'], d['k_arm'], mu, c_rr, e])
+    P = np.array([m, d['I1'], I3, L, pivot_torque(m, mu, tr) / (m * G), design.AIR_SCALE * d['k_air'], d['k_arm'], mu, c_rr, e, tr])
     w0 = 2 * pi * spin_rps if spin_rps else min(FINGER_V / (design.grip_r(d) * 1e-3), sqrt(2 * FINGER_E * energy / I3))
     th = np.radians(180 - tilt0); q0 = np.array([np.cos(th / 2), np.sin(th / 2), 0, 0])   # tip down, tilted
-    return P, np.r_[-rot(q0) @ [e, 0, L] + [0, 0, TIP_R], v0, 0, 0, q0, 0, 0, -w0], w0
+    return P, np.r_[-rot(q0) @ [e, 0, L] + [0, 0, tr], v0, 0, 0, q0, 0, 0, -w0], w0
 
 
 def spin_test(d, tilt0=4.0, v0=0.03, energy=1.0, tmax=900.0):

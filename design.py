@@ -27,13 +27,13 @@ GRIP_WALL = 0.8              # the grip is a tube with this wall (2 lines of a 0
 MIN_TOUCH = 13.5             # deg, least tilt at which the body may touch the table (12 was too low for a hand launch: issue #1)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
-AIR_SCALE, PIVOT_SCALE = 0.583, 3.805   # calibrated by calibrate.py on the old top (142 s) and V1 (155 s), both launched the reference way
+AIR_SCALE, PIVOT_SCALE = 0.631, 3.249   # calibrated by calibrate.py on the old top (142 s) and the printed model of V1 (155 s)
 # As printed vs CAD, from the sliced P1S G-code of V1 and pre4-V2 (printcheck.py): both agree within 0.1 %.
 PRINT = dict(m=1.016, I1=1.016, I3=1.016, l=0.97, e=6e-6)
 EDGE_R, FILLET_R, MIN_T = 0.55, 1.0, 1.2   # edge rounding, inner fillets, thinnest wall (mm; 1.2 = 5 layers of 0.24, a lighter inner disc)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
-GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 20), ('r_stem', 1.4, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
+GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 20), ('r_stem', 1.8, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
 
 
 def genome(x):
@@ -92,11 +92,11 @@ def air_k(p):
     return RHO_AIR * np.sqrt(NU) * np.sum(r3 * ds * (3.87 * c2 + 2.354 * (1 - c2)))
 
 
-def pivot_torque(m, mu=0.3, E_table=12e9, nu_table=0.3):
+def pivot_torque(m, mu=0.3, tip_r=TIP_R, E_table=12e9, nu_table=0.3):
     """Spin friction of the tip over its Hertz (or plastic, PLA hardness ~120 MPa) contact patch."""
     N = m * G
     Es = 1 / ((1 - 0.36**2) / 3.5e9 + (1 - nu_table**2) / E_table)
-    a = max((3 * N * TIP_R / (4 * Es)) ** (1 / 3), np.sqrt(N / (np.pi * 1.2e8)))
+    a = max((3 * N * tip_r / (4 * Es)) ** (1 / 3), np.sqrt(N / (np.pi * 1.2e8)))
     return PIVOT_SCALE * 3 * np.pi / 16 * mu * N * a
 
 
@@ -115,11 +115,11 @@ def grip_r(d):
 
 def spin_time(d):
     """Spin-down from the finger launch to the sleeping-top stability limit (quadrature)."""
-    L = d['l'] - TIP_R
+    tr = d.get('tip_r', TIP_R); L = d['l'] - tr
     wc = 2 * np.sqrt(d['m'] * G * L * (d['I1'] + d['m'] * L * L)) / d['I3']
     w0 = min(FINGER_V / (grip_r(d) * 1e-3), np.sqrt(2 * FINGER_E / d['I3']))
     w = np.linspace(wc, max(w0, wc), 400)
-    t = np.trapezoid(d['I3'] / (AIR_SCALE * d['k_air'] * w**1.5 + d['k_arm'] * w**2 + pivot_torque(d['m'])), w)
+    t = np.trapezoid(d['I3'] / (AIR_SCALE * d['k_air'] * w**1.5 + d['k_arm'] * w**2 + pivot_torque(d['m'], tip_r=tr)), w)
     return t, w0, wc
 
 

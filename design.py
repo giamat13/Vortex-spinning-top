@@ -11,7 +11,7 @@ import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-VERSION = 'pre3-V2'
+VERSION = 'pre4-V2'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -27,13 +27,13 @@ GRIP_WALL = 0.8              # the grip is a tube with this wall (2 lines of a 0
 MIN_TOUCH = 13.5             # deg, least tilt at which the body may touch the table (12 was too low for a hand launch: issue #1)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
-AIR_SCALE, PIVOT_SCALE = 0.644, 3.113   # calibrated by calibrate.py on two real prints (old top 142 s, V1 155 s): air drag and tip friction multipliers
-# Until V2 is sliced, estimate print variation from the measured V1 P1S G-code.
-PRINT = dict(m=1.087, I1=1.061, I3=1.051, l=0.980, e=87e-6)
+AIR_SCALE, PIVOT_SCALE = 0.670, 3.237   # calibrated by calibrate.py on three real prints (old top 142 s, V1 155 s, pre4-V2 150 s): air drag and tip friction multipliers
+# Print variation measured by slicing pre3-V2 for a P1S (printcheck.py, zig-zag infill); V1 gave m 1.087, e 87 um.
+PRINT = dict(m=1.13, I1=1.07, I3=1.067, l=0.992, e=80e-6)
 EDGE_R, FILLET_R, MIN_T = 0.55, 1.0, 1.2   # edge rounding, inner fillets, thinnest wall (mm; 1.2 = 5 layers of 0.24, a lighter inner disc)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
-GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 20), ('r_stem', 1.8, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
+GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 20), ('r_stem', 1.4, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
 
 
 def genome(x):
@@ -168,7 +168,7 @@ def export_view_mesh(mesh, l_mm, path):
 
 
 def export_3mf(mesh, path):
-    """Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS: infill, supports, brim, layers, speeds)."""
+    """Plain 3MF plus Bambu/Orca per-object settings (bambu_project() then adds printer and process) (BAMBU_PROCESS: infill, supports, brim, layers, speeds)."""
     v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in mesh.vertices)
     t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in mesh.faces)
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
@@ -198,12 +198,12 @@ BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system',
 BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
 BAMBU_PROCESS = {
     'sparse_infill_density': '100%',                     # the spin time depends on a heavy rim
-    'sparse_infill_pattern': 'concentric', 'internal_solid_infill_pattern': 'concentric',   # round paths: even mass all around
+    'sparse_infill_pattern': 'zig-zag', 'internal_solid_infill_pattern': 'zig-zag',   # sliced pre3-V2: concentric put the CM 180 um off the axis, zig-zag 66-112 um
     'top_surface_pattern': 'concentric', 'bottom_surface_pattern': 'concentric',
     'seam_position': 'random',                           # no seam line on one side, so no imbalance
     'enable_support': '1', 'support_type': 'tree(auto)',  # under the disc and rim (printed stem down)
     'brim_type': 'outer_only', 'brim_width': '5',        # the stem footprint is small
-    'layer_height': '0.24',                              # tried 0.08-0.24 on the as-printed check (printcheck.py): 0.24 gave the best balance
+    'layer_height': '0.28',                              # pre4-V2 sliced at 0.16-0.28 (printcheck.py): 0.28 gave the best balance and the lightest top
     # slow and gentle: time does not matter, a clean print does
     'outer_wall_speed': '40', 'inner_wall_speed': '60', 'sparse_infill_speed': '60', 'internal_solid_infill_speed': '60',
     'top_surface_speed': '40', 'support_speed': '60', 'initial_layer_speed': '25', 'initial_layer_infill_speed': '40',
@@ -268,5 +268,6 @@ def finalize(g, name, prefix, threemf=None):
     if threemf:
         mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))   # print: stem on bed, tip up
         mesh.apply_translation([0, 0, -mesh.bounds[0, 2]])
-        export_3mf(mesh, threemf)      # one file for any printer: the print settings are stored on the model
+        export_3mf(mesh, threemf)
+        bambu_project(threemf)         # full P1S project: the Bambu Studio GUI dropped the model-only settings
     return d

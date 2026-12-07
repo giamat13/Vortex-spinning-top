@@ -26,7 +26,7 @@ def exam(d):
 
 
 def fitness(x):
-    """Reward = mean spin time over the launches (s); 0 for a shape that cannot be built."""
+    """Reward prioritises the normal 4-degree launch, with a 25% all-launch mean for robustness."""
     try:
         d = evaluate(genome(x))
         if d is None:
@@ -88,7 +88,7 @@ def main(until):
     while datetime.datetime.now() < end:
         k = state['restart'] = state['restart'] + 1
         best = state['best']
-        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from pre1-V2
+        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from the pre2-V2 seed
         elif k % 2: x0, s0 = best['x'], 0.05                                  # refine the champion
         else: x0, s0 = rng.random(len(GENES)).tolist(), 0.3                   # explore elsewhere
         pop = min(28 * 2 ** (k // 2), 448)

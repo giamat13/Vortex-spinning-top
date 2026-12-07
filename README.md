@@ -36,6 +36,16 @@ Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.
 `python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
 With the calibrated model that check gives 155 s, which is what the real print spun.
 
+## pre1-V2 candidate (not yet physically tested)
+
+The current V2 candidate is tuned for longer spin time, not appearance. It keeps the mass low and concentrates the flywheel mass toward the outer part of the body while maintaining a clearance angle above the hard-launch tilt. The new design is **56.7 mm diameter × 25.5 mm high**, **13.06 g in CAD** (about **14.19 g estimated printed mass** using the V1 P1S G-code correction), with a **12.49°** body-clearance angle. Minimum profile thickness is about 1.7 mm.
+
+The pre1-V2 candidate was tested in the same full 6-DOF rigid-body simulator as V1. With four standard finger-launch profiles, its estimated as-printed mean is **154.7 s**, versus **136.3 s** for V1 (+13.5%). On 30 identical randomized launch conditions, the means were **142.6 s** versus **120.8 s** (+18.0%). These are simulation results, **not measured spin times**. The estimate applies V1's P1S G-code print factors (mass, moments of inertia, axial centre of mass and 87 µm eccentricity); it is not a substitute for slicing this exact candidate.
+
+The 3MF is named Vortex_pre1-V2.3mf. For the P1S, use PLA, 100% concentric infill, 0.24 mm layer height, concentric top/bottom surfaces, random seam, tree supports and a 5 mm brim. Keep the outer wall/infill speeds at 40/60 mm/s and gentle accelerations as for V1. Open it in Bambu Studio and confirm the P1S 0.4 mm nozzle is selected. **Bambu Studio slicing and G-code-based printcheck.py were not run for this candidate** in this build environment. After slicing, run `python printcheck.py Vortex_pre1-V2.3mf vortex_pre1-V2_props.json` to calculate its actual estimated mass and balance from the G-code before printing.
+
+Do not call this V2 yet: per the versioning rule it remains pre1-V2 until a real print has been tested and approved. The measured reference remains V1 at 155 s.
+
 ## How the design was made
 
 `design.py` describes the top as a free-form solid of revolution with 19 genes: the outer radius, the clearance angle, the stem radius, and the body's thickness at 16 points from the stem to the rim.
@@ -45,7 +55,7 @@ The underside follows the clearance cone from the tip, so all the mass sits as l
 
 1. Each generation makes random changes to the genes.
 2. Every child is spun in the full 6-DOF simulation (below) under 4 finger launches: gentle, normal, hard, and a weak twist.
-3. The reward is the average spin time.
+3. The reward is the average spin time over four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
 4. The strategy learns from the ranking which kinds of change pay off and steers its next mutations that way.
 5. When it stops improving, it restarts. Restarts alternate between refining the champion and exploring from a random shape with a larger population.
 
@@ -80,6 +90,8 @@ python server.py 8765 &                                  # local viewer server
 python evolve.py 07:15                                   # evolve until 07:15, then write Vortex_<VERSION>.3mf
 # open http://127.0.0.1:8765/evolution.html              (live evolution)
 python simulate.py vortex_V1_props.json run_V1 &   # simulate the design
+python evolve.py --finalize                                  # build the current V2 candidate 3MF and mesh
+python simulate.py vortex_pre1-V2_printed_estimate_props.json run_pre1-V2 &  # estimated P1S candidate
 python simulate.py old run_old &                         # simulate the reference top
 # open http://127.0.0.1:8765/viewer.html?run=run_V1   (live 3D view)
 python simulate.py vortex_V1_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
@@ -113,12 +125,13 @@ Check that was not used in the fit: a worse launch of V1 spun 2:15 (135 s). The 
 Versions are named `preN-VM`, meaning candidate N of version M. The version number M goes up only after a real print has been tested and approved, and then the name is just `VM`.
 Each new version is published automatically on GitHub Releases with its 3MF: candidates as pre-releases, approved versions as full releases.
 
-| Version | Spin time (rows before V1: the uncalibrated model) | Notes |
+| Version | Spin time (measured or simulated; see notes) | Notes |
 |---|---|---|
 | pre1-V1 | 188.6 s simulated (175.0 s under the pre2 model) | first optimised design |
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
+| pre1-V2 | **154.7 s simulated** mean over the four standard launches, using V1's P1S print correction; **142.6 s** mean over 30 randomized launches vs V1's 120.8 s (+18.0%). Not physically printed. | New flywheel profile optimised for longer spin time; 56.7 mm diameter, 13.06 g CAD. Awaiting P1S slicing, printcheck and a real timed print. |
 
 ### Dreidel versions (part of V1, not printed)
 

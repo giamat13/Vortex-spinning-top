@@ -11,7 +11,7 @@ import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-VERSION = 'V1'
+VERSION = 'pre1-V2'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -24,6 +24,8 @@ MIN_TOUCH = 12.0             # deg, least tilt at which the body may touch the t
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
 AIR_SCALE, PIVOT_SCALE = 0.644, 3.113   # calibrated by calibrate.py on two real prints (old top 142 s, V1 155 s): air drag and tip friction multipliers
+# Until V2 is sliced, estimate print variation from the measured V1 P1S G-code.
+PRINT = dict(m=1.087, I1=1.061, I3=1.051, l=0.980, e=87e-6)
 EDGE_R, FILLET_R, MIN_T = 0.75, 1.0, 1.6   # edge rounding, inner fillets, thinnest wall (mm)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
@@ -88,6 +90,14 @@ def pivot_torque(m, mu=0.3, E_table=12e9, nu_table=0.3):
     return PIVOT_SCALE * 3 * np.pi / 16 * mu * N * a
 
 
+def as_printed(d):
+    """Estimate P1S printed properties using V1 G-code corrections; replace after slicing V2."""
+    out = dict(d, m=d['m'] * PRINT['m'], I1=d['I1'] * PRINT['I1'],
+               I3=d['I3'] * PRINT['I3'], l=d['l'] * PRINT['l'], e=PRINT['e'])
+    out['t'], out['w0'], out['wc'] = spin_time(out)
+    return out
+
+
 def spin_time(d):
     """Spin-down from the finger launch to the sleeping-top stability limit (quadrature)."""
     L = d['l'] - TIP_R
@@ -118,9 +128,10 @@ def evaluate(g, step=0.15):
     return d
 
 
-def build_mesh(d, segments=256):
-    """Revolve the axisymmetric profile."""
-    xy = np.array(d['p'].exterior.coords)[:-1]
+def build_mesh(d, segments=128):
+    """Revolve a lightly simplified axisymmetric profile into a compact, watertight mesh."""
+    p = d['p'].simplify(0.05, preserve_topology=True)
+    xy = np.array(p.exterior.coords)[:-1]
     xy = np.roll(xy, -np.argmin(xy[:, 1] + 1e3 * xy[:, 0]), 0)   # start at the apex
     if xy[1, 0] < 1e-6: xy = np.r_[xy[:1], xy[1:][::-1]]          # walk outward first
     end = np.flatnonzero(xy[1:, 0] < 1e-6)[0] + 1                # back on the axis = top of the stem

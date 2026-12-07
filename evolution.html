@@ -16,8 +16,9 @@ canvas{width:100%;height:360px;display:block} table{width:100%;border-collapse:c
 <div class="card"><div>חתך הסביבון (קצה למטה)</div><canvas id="shape"></canvas>
 <div class="muted">מלא: האלוף · קווים דקים: הדור הנוכחי · מקווקו: pre3</div></div>
 <div class="card" style="grid-column:1/-1"><table id="launch"></table></div>
-</main><script>
-const V = new URLSearchParams(location.search).get('v') || 'V1', $ = id => document.getElementById(id);
+</main><script type="module">
+const V = new URLSearchParams(location.search).get('v') ||   // default: the version in progress (design.py)
+  (await (await fetch('design.py')).text()).match(/^VERSION = '(.+?)'/m)[1], $ = id => document.getElementById(id);
 $('ver').textContent = V;
 function ctx(c) { const r = devicePixelRatio, w = c.clientWidth, h = c.clientHeight; c.width = w * r; c.height = h * r;
   const g = c.getContext('2d'); g.scale(r, r); g.clearRect(0, 0, w, h); return [g, w, h]; }

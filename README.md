@@ -36,19 +36,31 @@ Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.
 `python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
 With the calibrated model that check gives 155 s, which is what the real print spun.
 
-## pre2-V2 candidate (in progress)
+## pre3-V2 candidate (in progress)
 
-The current candidate is the best genome saved by the four-launch CMA-ES search. The search best scored 173.8 s on the normal launch; the final watertight mesh re-check gives 173.1 s with the same as-printed correction model. The exported revolved mesh is **59.55 mm diameter × 25.11 mm high**, with **12.55 g CAD mass**, a **12.00°** body-clearance angle, and 7,424 triangular faces. The mesh is watertight.
+pre3-V2 fixes [issue #1](https://github.com/giamat13/Vortex-spinning-top/issues/1): V1 was hard to spin by hand, and pre2-V2 had the same stem and body height. The stem was thin and short, the tip was a short cone right under the bowl, and the body was so close to the table that a slightly tilted launch hit the rim on the floor.
 
-The normal launch is **4° tilt, 0.03 m/s sideways push, full finger-twist energy**. With the V1 P1S G-code print corrections (mass ×1.087, I1 ×1.061, I3 ×1.051, axial centre-of-mass distance ×0.980 and 87 µm eccentricity), the 6-DOF simulation gives:
+- **Grip:** 7 mm thick (was 5 mm) and 16 mm free above the highest point of the body (was 13 mm). It is a hollow tube with a 0.8 mm wall, so the bigger grip adds almost no weight high up. These are fixed constants in `design.py`, not genes, so an evolution cannot make the grip uncomfortable again.
+- **Body higher off the table:** the body touches the table only at **13.5°** of tilt (was 12°). Each degree costs about 3.5 s of spin, so 13.5° is the highest angle that keeps the realistic simulation above 170 s.
+- **Tip on a stick:** the tip cone stands on a 4 mm stick (3.6 mm thick), so it reaches 6.2 mm below the body instead of 3.3 mm. From the foot of the stick the underside slopes down gently (15 %) to the clearance cone; its lowest point is 4.0 mm above the table (was 3.3 mm). A flat underside at the stick height would cost 1.5 s; the gentle slope costs nothing.
+- **Lighter inner disc:** 1.2 mm (5 layers of 0.24 mm) instead of 1.6 mm. The inner disc adds weight, and so tip friction, but almost no spin; this wins back about 2.5 s.
 
-| Launch | Initial tilt | Side push | Estimated spin |\n|---|---:|---:|---:|\n| Gentle | 3° | 0.02 m/s | 174.0 s |\n| **Normal** | 4° | 0.03 m/s | 173.1 s |\n| Hard | 8° | 0.08 m/s | 130.6 s |\n| Weak twist | 5° | 0.05 m/s | 159.3 s |
+The exported mesh is **62.6 mm diameter × 29.2 mm high**, **13.3 g CAD mass**, 7,168 faces, watertight.
 
-The four-launch mean is **158.0 s**. The normal launch is about **2.5 s better** than the starting pre2-V2 seed under the same print correction, but it does **not** reach the 180 s target. The ideal CAD body without print-mass corrections or eccentricity simulates at **182.0 s** on the normal launch; that is a theoretical balanced-body result, not a realistic P1S prediction.
+The normal launch is **4° tilt, 0.03 m/s sideways push, full finger-twist energy**. With the V1 P1S G-code print corrections (mass ×1.087, I1 ×1.061, I3 ×1.051, axial centre-of-mass distance ×0.980 and 87 µm eccentricity), the 6-DOF simulation of the final mesh gives (pre2-V2 under the same model for comparison):
+
+| Launch | Initial tilt | Side push | pre3-V2 | pre2-V2 |
+|---|---:|---:|---:|---:|
+| Gentle | 3° | 0.02 m/s | 171.7 s | 174.0 s |
+| **Normal** | 4° | 0.03 m/s | **170.9 s** | 173.1 s |
+| Hard | 8° | 0.08 m/s | **142.5 s** | 130.6 s |
+| Weak twist | 5° | 0.05 m/s | 157.7 s | 159.3 s |
+
+The four-launch mean is **160.7 s** (pre2-V2: 159.3 s). The higher body costs 2.2 s on the normal launch but gains 11.9 s on the hard, tilted launch.
 
 The P1S correction is still an estimate carried over from V1, not a slice of this geometry. This candidate has **not** been sliced in Bambu Studio and has **not** been physically printed or timed. After opening the 3MF in Bambu Studio, verify the P1S 0.4 mm nozzle, PLA, 0.24 mm layer height, 100% concentric infill, concentric top/bottom, random seam, tree supports and 5 mm brim, then run `printcheck.py` against the resulting G-code. The actual print balance and spin time may differ materially from the 87 µm estimate.
 
-The candidate's gene vector is stored in `seed_pre2-V2.json`. Run `python finalize_seed.py` to regenerate the watertight mesh, properties and 3MF from that seed. The 3-minute target remains an optimisation goal, not a claimed result.
+The candidate's gene vector is stored in `seed_pre3-V2.json`. Run `python finalize_seed.py` to regenerate the watertight mesh, properties and 3MF from that seed. The 3-minute target remains an optimisation goal, not a claimed result.
 
 Do not call this V2 until a real print has been tested and approved. The measured reference remains V1 at 155 s.
 
@@ -73,7 +85,8 @@ The simulation and reward model:
 - **Air drag** is the main loss. It uses the laminar von Kármán rotating-disc torque and skin friction on walls, summed along the outline, and scales as R⁴·ω^1.5.
 - **Tip friction** is spin friction over the Hertz or plastic contact patch of a 0.4 mm printed tip.
 - **The finger launch is limited** by stem surface speed (0.47 m/s) and by energy (61 mJ). Making the top heavier therefore lowers its launch speed, which keeps the optimisation honest.
-- **Rim clearance:** the body may touch the table only at 12° of tilt or more. Without this limit the evolution lowered it to 8.8°, which would barely survive a hard launch.
+- **Rim clearance:** the body may touch the table only at 13.5° of tilt or more (12° up to pre2-V2, which was too low for a hand launch). Without this limit the evolution lowered it to 8.8°, which would barely survive a hard launch.
+- **Grip and tip:** a fixed 7 mm hollow tube, 16 mm free above the body, and a fixed 4 mm stick under the tip cone. It is not a gene, so the evolution cannot trade comfort for spin time.
 
 What the evolution found (V1): a lighter top than pre3 (21.5 g instead of 24.6 g) with a ring that peaks about 27 mm from the axis and tapers toward the rim, on a 1.6 mm disc and a 5 mm stem.
 The lower moment of inertia lets the same finger twist launch it faster (15.5 instead of 14.0 rev/s), and the tapered rim has about 21 % less air drag.
@@ -138,6 +151,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
 | pre2-V2 | **173.1 s final-mesh simulated estimate** on the normal 4° launch (CMA-ES search best: 173.8 s); 159.3 s mean over four final-mesh launches. Not physically printed; 180 s target not yet verified. | Optimised candidate, watertight mesh, 59.55 mm diameter, 12.55 g CAD. |
+| pre3-V2 | **170.9 s final-mesh simulated estimate** on the normal 4° launch; 142.5 s on the hard 8° launch (pre2-V2: 130.6 s); 160.7 s mean over four launches. Not physically printed. | Easy to spin (issue #1): 7 mm hollow grip, 16 mm long; tip on a 4 mm stick; body touches the table at 13.5° instead of 12°; 1.2 mm inner disc. 62.6 mm diameter, 13.3 g CAD. |
 
 ### Dreidel versions (part of V1, not printed)
 

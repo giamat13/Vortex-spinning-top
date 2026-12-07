@@ -88,7 +88,7 @@ def main(until):
     while datetime.datetime.now() < end:
         k = state['restart'] = state['restart'] + 1
         best = state['best']
-        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from the pre2-V2 seed
+        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from the current version's seed
         elif k % 2: x0, s0 = best['x'], 0.05                                  # refine the champion
         else: x0, s0 = rng.random(len(GENES)).tolist(), 0.3                   # explore elsewhere
         pop = min(28 * 2 ** (k // 2), 448)

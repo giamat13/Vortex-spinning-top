@@ -11,7 +11,7 @@ import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-VERSION = 'pre2-V2'
+VERSION = 'pre3-V2'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C
@@ -19,17 +19,21 @@ G = 9.81
 R_STEM = 3.0                 # finger grip radius
 TIP_HALF_ANGLE = 40          # deg
 TIP_R = 0.4e-3               # m, effective printed tip radius
-GRIP = 13.0                  # free stem above the highest point of the body, for the fingers
-MIN_TOUCH = 12.0             # deg, least tilt at which the body may touch the table (margin over an 8 deg hard launch)
+TIP_STICK = 4.0              # mm of stick between the tip cone and the body, so the tip is not right under the bowl (issue #1)
+BOSS = 0.15                  # the underside dips gently (15 %) from the foot of the stick to the clearance cone
+GRIP = 16.0                  # free stem above the highest point of the body, for the fingers (13 was too short: issue #1)
+GRIP_R = 3.5                 # finger grip radius above the disc (7 mm; a 5 mm stem was hard to twist: issue #1)
+GRIP_WALL = 0.8              # the grip is a tube with this wall (2 lines of a 0.4 mm nozzle; stiffer in bending than the old solid 5 mm stem)
+MIN_TOUCH = 13.5             # deg, least tilt at which the body may touch the table (12 was too low for a hand launch: issue #1)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
 AIR_SCALE, PIVOT_SCALE = 0.644, 3.113   # calibrated by calibrate.py on two real prints (old top 142 s, V1 155 s): air drag and tip friction multipliers
 # Until V2 is sliced, estimate print variation from the measured V1 P1S G-code.
 PRINT = dict(m=1.087, I1=1.061, I3=1.051, l=0.980, e=87e-6)
-EDGE_R, FILLET_R, MIN_T = 0.75, 1.0, 1.6   # edge rounding, inner fillets, thinnest wall (mm)
+EDGE_R, FILLET_R, MIN_T = 0.55, 1.0, 1.2   # edge rounding, inner fillets, thinnest wall (mm; 1.2 = 5 layers of 0.24, a lighter inner disc)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
-GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 18), ('r_stem', 2.5, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
+GENES = [('R', 25, MAX_R), ('touch', MIN_TOUCH, 20), ('r_stem', 1.8, 4.5)] + [(f't{i}', MIN_T, 25) for i in range(K)]
 
 
 def genome(x):
@@ -45,20 +49,26 @@ def unit(g):
 
 def profile(g):
     """Free-form axisymmetric body. The underside follows the clearance cone (g['touch'] from the
-    tip apex, flat where the tip cone is higher); the top is the underside plus a thickness that
-    is interpolated between K stations from the stem to the rim. Plus the tip cone and the stem.
+    tip apex; near the axis it slopes gently down from the foot of the tip stick); the top is the
+    underside plus a thickness interpolated between K stations from the stem to the rim.
+    Plus the tip cone on its stick and the hollow finger grip.
     Returns None if the shape breaks apart."""
     R, rs, tan_t = g['R'], g['r_stem'], np.tan(np.radians(g['touch']))
     zc = rs / np.tan(np.radians(TIP_HALF_ANGLE))
+    zs = zc + TIP_STICK                                                            # the tip cone stands on a stick
     r = np.linspace(rs, R, 240)
-    under = np.maximum(zc, r * tan_t)
-    top = under + np.interp(r, np.linspace(rs, R, K), g['t'])
+    under = np.maximum(zs - BOSS * (r - rs), r * tan_t)                            # boss around the stick, then the clearance cone
+    top = under + np.interp(r, np.linspace(rs, R, K), g['t']) * np.hypot(1, np.minimum(np.gradient(under, r), 0))   # same wall across the boss slope
     zt = top.max() + GRIP
-    disc = Polygon([(0, zc), *zip(r, under), *zip(r[::-1], top[::-1]), (0, top[0])])
-    stem = box(0, zc - 0.01, rs, zt - 0.6).union(box(0, zt - 1, rs - 0.6, zt))     # chamfered flat end
-    tip = Polygon([(0, 0), (rs, zc), (0, zc)])
+    disc = Polygon([(0, zs), *zip(r, under), *zip(r[::-1], top[::-1]), (0, top[0])])
+    gr = max(rs, GRIP_R)
+    stem = unary_union([box(0, zc - 0.01, rs, zt - 0.6), box(0, top[0] - 0.5, gr, zt - 0.6),
+                        box(0, zt - 1, gr - 0.6, zt)])                                # thick grip, chamfered flat end
+    tip = Polygon([(0, 0), (rs, zc), (rs, zc + EDGE_R), (0, zc + EDGE_R)])          # also fills the rounded foot of the stick
     body = unary_union([disc, stem]).buffer(-EDGE_R, 16).buffer(EDGE_R, 16)       # round the edges
     p = body.buffer(FILLET_R, 16).buffer(-FILLET_R, 16).union(tip).intersection(box(0, 0, 200, 200))
+    rb = gr - GRIP_WALL                                                            # hollow grip: light, so the CM stays low
+    p = p.difference(Polygon([(0, top[0]), (rb, top[0] + rb), (rb, zt + 1), (0, zt + 1)]))   # 45 deg bore end prints without support
     return p if p.geom_type == 'Polygon' and not p.interiors else None
 
 
@@ -98,11 +108,16 @@ def as_printed(d):
     return out
 
 
+def grip_r(d):
+    """Radius (mm) the fingers twist; older props without r_grip twisted the stem itself."""
+    return d.get('r_grip', d.get('r_stem', R_STEM))
+
+
 def spin_time(d):
     """Spin-down from the finger launch to the sleeping-top stability limit (quadrature)."""
     L = d['l'] - TIP_R
     wc = 2 * np.sqrt(d['m'] * G * L * (d['I1'] + d['m'] * L * L)) / d['I3']
-    w0 = min(FINGER_V / (d.get('r_stem', R_STEM) * 1e-3), np.sqrt(2 * FINGER_E / d['I3']))
+    w0 = min(FINGER_V / (grip_r(d) * 1e-3), np.sqrt(2 * FINGER_E / d['I3']))
     w = np.linspace(wc, max(w0, wc), 400)
     t = np.trapezoid(d['I3'] / (AIR_SCALE * d['k_air'] * w**1.5 + d['k_arm'] * w**2 + pivot_torque(d['m'])), w)
     return t, w0, wc
@@ -121,7 +136,7 @@ def evaluate(g, step=0.15):
         return None
     dm, r, z = mass_props(p, step)
     m = dm.sum(); zg = (dm * z).sum() / m
-    d = dict(R=g['R'], r_stem=g['r_stem'], m=m, I1=(dm * (r**2 / 2 + (z - zg) ** 2)).sum(), I3=(dm * r**2).sum(),
+    d = dict(R=g['R'], r_stem=g['r_stem'], r_grip=max(g['r_stem'], GRIP_R), m=m, I1=(dm * (r**2 / 2 + (z - zg) ** 2)).sum(), I3=(dm * r**2).sum(),
              l=zg, k_air=air_k(p), k_arm=0.0, touch=touch_deg(p, g['r_stem']))
     d['t'], d['w0'], d['wc'] = spin_time(d)
     d['p'] = p
@@ -147,7 +162,7 @@ def export_view_mesh(mesh, l_mm, path):
     cen = P.mean(1); r = np.hypot(cen[:, 0], cen[:, 1])
     sector = (((np.arctan2(cen[:, 1], cen[:, 0]) + np.pi) / (2 * np.pi) * 8).astype(int) % 2)[:, None]
     col = np.where(sector == 0, [20, 60, 200], [0, 200, 230]).astype(np.uint8)
-    col[r < R_STEM + 0.6] = [240, 240, 240]
+    col[r < GRIP_R + 0.6] = [240, 240, 240]
     with open(path, 'wb') as f:
         np.array([len(P)], np.uint32).tofile(f); P.astype(np.float32).tofile(f); np.repeat(col, 3, 0).tofile(f)
 

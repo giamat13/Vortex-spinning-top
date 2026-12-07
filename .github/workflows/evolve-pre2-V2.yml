@@ -1,0 +1,90 @@
+name: evolve-pre2-V2
+on:
+  push:
+    branches: [pre2-V2]
+    paths:
+      - '.github/workflows/evolve-pre2-V2.yml'
+      - 'design.py'
+      - 'evolve.py'
+      - 'simulate.py'
+      - 'seed_pre2-V2.json'
+      - 'calibrate.py'
+      - 'printcheck.py'
+permissions:
+  contents: write
+concurrency:
+  group: evolve-pre2-V2
+  cancel-in-progress: false
+jobs:
+  evolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pre2-V2
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install physics and optimisation dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Evolve for four hours using the 6-DOF as-printed reward
+        shell: bash
+        run: |
+          set -euo pipefail
+          END="$(date -u -d '+4 hours' +%H:%M)"
+          echo "Evolution deadline (UTC): $END"
+          python -u evolve.py "$END" 2>&1 | tee evolution_pre2-V2.log
+      - name: Save champion as the current pre2-V2 design and update report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          state = json.loads(Path('evo_pre2-V2.json').read_text())
+          best = state['best']
+          times = best['times']
+          Path('seed_pre2-V2.json').write_text(json.dumps(best['genome'], indent=2) + '\n')
+          readme = Path('README.md')
+          text = readme.read_text()
+          old = next(line for line in text.splitlines() if line.startswith('| pre2-V2 |'))
+          normal = times[1]
+          mean = sum(times) / len(times)
+          replacement = (f"| pre2-V2 | **{normal:.1f} s simulated as-printed estimate** on the normal 4° launch; "
+                         f"{mean:.1f} s mean over four launches. Not physically printed; 180 s target not yet verified. "
+                         f"Best score {best['reward']:.1f} s. | Four-hour CMA-ES search using the 6-DOF as-printed reward. |")
+          readme.write_text(text.replace(old, replacement))
+          print(f"Best normal launch: {normal:.1f} s; four-launch mean: {mean:.1f} s; target: 180 s")
+          PY
+      - name: Commit the best candidate and measured simulation report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add seed_pre2-V2.json evo_pre2-V2.json README.md evolution_pre2-V2.log Vortex_pre2-V2.3mf vortex_pre2-V2_props.json vortex_pre2-V2_printed_estimate_props.json vortex_pre2-V2_mesh.bin vortex_pre2-V2_preview.stl run_pre2-V2.json run_pre2-V2.bin run_pre2-V2_hard.json run_pre2-V2_hard.bin
+          if git diff --cached --quiet; then echo "No changed files"; exit 0; fi
+          NORMAL="$(python -c "import json; print(json.load(open('evo_pre2-V2.json'))['best']['times'][1])")"
+          git commit -m "evolve pre2-V2: normal spin ${NORMAL}s simulated; four-hour search"
+          git push origin HEAD:pre2-V2
+      - name: Upload evolution report and print candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre2-V2-evolution-results
+          if-no-files-found: warn
+          path: |
+            evolution_pre2-V2.log
+            evo_pre2-V2.json
+            seed_pre2-V2.json
+            Vortex_pre2-V2.3mf
+            vortex_pre2-V2_props.json
+            vortex_pre2-V2_printed_estimate_props.json
+            vortex_pre2-V2_mesh.bin
+            vortex_pre2-V2_preview.stl
+            run_pre2-V2.json
+            run_pre2-V2.bin
+            run_pre2-V2_hard.json
+            run_pre2-V2_hard.bin

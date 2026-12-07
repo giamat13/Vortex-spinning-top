@@ -1,0 +1,164 @@
+name: finalize-pre2-V2
+on:
+  push:
+    branches: [pre2-V2]
+    paths:
+      - '.github/workflows/finalize-pre2-V2.yml'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pre2-V2
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install geometry and physics dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Restore the stopped 173.8-second champion from its saved artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pre2-artifact
+          gh run download 47837132529 --repo giamat13/Vortex-spinning-top \
+            --name pre2-V2-evolution-results --dir /tmp/pre2-artifact
+          cp /tmp/pre2-artifact/evo_pre2-V2.json evo_pre2-V2.json
+      - name: Build the watertight P1S candidate and verify its four launch profiles
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import numpy as np
+          import trimesh
+          from design import finalize, as_printed, VERSION, NAME
+          from simulate import spin_test
+
+          state_path = Path(f'evo_{VERSION}.json')
+          state = json.loads(state_path.read_text())
+          best = state['best']
+          search_times = list(best.get('times', []))
+          search_reward = float(best.get('reward', 0.0))
+          best['search_times'] = search_times
+          best['search_reward'] = search_reward
+          genome = best['genome']
+
+          # Rebuild the actual export mesh from the best genome captured at 173.8 s.
+          d = finalize(genome, NAME, f'vortex_{VERSION}', f'Vortex_{VERSION}.3mf')
+          printed = as_printed(d)
+          printed.update(name=f'{NAME} — as-printed P1S estimate',
+                         mesh=f'vortex_{VERSION}_mesh.bin')
+          Path(f'vortex_{VERSION}_printed_estimate_props.json').write_text(
+              json.dumps(printed, indent=1) + '\\n')
+
+          launches = [(3, 0.02, 1.0), (4, 0.03, 1.0),
+                      (8, 0.08, 1.0), (5, 0.05, 0.8)]
+          times = [spin_test(printed, *launch)[0] for launch in launches]
+          score = 0.90 * times[1] + 0.10 * float(np.mean(times))
+          best['times'] = [round(t, 1) for t in times]
+          best['score'] = round(score, 1)
+          best['reward'] = float(score)
+          best['m'] = round(d['m'] * 1000, 2)
+          best['touch'] = round(d['touch'], 2)
+          mesh = trimesh.load(f'vortex_{VERSION}_preview.stl', force='mesh')
+          state['final'] = dict(times=times, mean=float(np.mean(times)),
+                                search_times=search_times,
+                                search_normal_s=search_times[1],
+                                score=float(score), m_ideal=d['m'],
+                                m_print_est=printed['m'], l=printed['l'],
+                                touch=d['touch'], wc=printed['wc'],
+                                w0=printed['w0'],
+                                diameter_mm=float(max(mesh.extents[0], mesh.extents[1])),
+                                height_mm=float(mesh.extents[2]),
+                                faces=int(len(mesh.faces)),
+                                watertight=bool(mesh.is_watertight))
+          assert mesh.is_watertight
+          state_path.write_text(json.dumps(state, indent=1) + '\\n')
+          Path(f'seed_{VERSION}.json').write_text(json.dumps(genome, indent=2) + '\\n')
+
+          # Update only the in-progress candidate section and the version row.
+          readme = Path('README.md')
+          text = readme.read_text()
+          row = next(line for line in text.splitlines()
+                     if line.startswith(f'| {VERSION} |'))
+          mean = float(np.mean(times))
+          new_row = (f'| {VERSION} | **{times[1]:.1f} s final-mesh simulated estimate** '
+                     f'on the normal 4° launch (CMA-ES search best: {search_times[1]:.1f} s); '
+                     f'{mean:.1f} s mean over four final-mesh launches. '
+                     f'Not physically printed; 180 s target not yet verified. | '
+                     f'Optimised candidate, watertight mesh, {state["final"]["diameter_mm"]:.2f} mm diameter, '
+                     f'{state["final"]["m_ideal"]*1000:.2f} g CAD. |')
+          text = text.replace(row, new_row)
+
+          section_start = text.index('## pre2-V2 candidate (in progress)')
+          section_end = text.index('## How the design was made', section_start)
+          section = text[section_start:section_end]
+          import re
+          desc = (f'The current candidate is the best genome saved by the four-launch CMA-ES search. '
+                  f'The search best scored {search_times[1]:.1f} s on the normal launch; the final watertight mesh '
+                  f're-check gives {times[1]:.1f} s with the same as-printed correction model. '
+                  f'The exported revolved mesh is **{state["final"]["diameter_mm"]:.2f} mm diameter × '
+                  f'{state["final"]["height_mm"]:.2f} mm high**, with **{state["final"]["m_ideal"]*1000:.2f} g '
+                  f'CAD mass**, a **{d["touch"]:.2f}°** body-clearance angle, and '
+                  f'{len(mesh.faces):,} triangular faces. The mesh is watertight.')
+          section = re.sub(r'The current candidate was refined.*?The mesh is watertight\.',
+                           desc, section, count=1, flags=re.S)
+
+          table_start = section.index('| Launch |')
+          table_end = section.index('\n\nThe four-launch mean', table_start)
+          names = ['Gentle', 'Normal', 'Hard', 'Weak twist']
+          tilts = ['3°', '4°', '8°', '5°']
+          pushes = ['0.02 m/s', '0.03 m/s', '0.08 m/s', '0.05 m/s']
+          rows = ['| Launch | Initial tilt | Side push | Estimated spin |',
+                  '|---|---:|---:|---:|']
+          for name, tilt, push, t in zip(names, tilts, pushes, times):
+              label = f'**{name}**' if name == 'Normal' else name
+              rows.append(f'| {label} | {tilt} | {push} | {t:.1f} s |')
+          section = section[:table_start] + '\\n'.join(rows) + section[table_end:]
+
+          mean_text = (f'The four-launch mean on the final watertight mesh is **{mean:.1f} s**. '
+                       f'The search itself reported **{search_times[1]:.1f} s** for the normal launch; '
+                       f'the exact final-mesh re-check gives **{times[1]:.1f} s** with the V1-derived P1S '
+                       f'print corrections. Neither value is a physical spin test; the final-mesh result '
+                       f'remains below the 180 s target.')
+          section = re.sub(r'The four-launch mean is .*?(?=\\n\\nThe P1S correction)',
+                           mean_text, section, count=1, flags=re.S)
+          text = text[:section_start] + section + text[section_end:]
+          readme.write_text(text)
+
+          print(json.dumps(state['final'], indent=2))
+          PY
+      - name: Commit the stopped champion and generated print files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add evo_pre2-V2.json seed_pre2-V2.json README.md Vortex_pre2-V2.3mf \
+            vortex_pre2-V2_props.json vortex_pre2-V2_printed_estimate_props.json \
+            vortex_pre2-V2_mesh.bin
+          git commit -m "finalize pre2-V2: normal spin 173.8 s search / final mesh check [skip ci]"
+          git push origin HEAD:pre2-V2
+      - name: Upload the frozen candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre2-V2-final-173-8s
+          if-no-files-found: warn
+          path: |
+            evo_pre2-V2.json
+            seed_pre2-V2.json
+            README.md
+            Vortex_pre2-V2.3mf
+            vortex_pre2-V2_props.json
+            vortex_pre2-V2_printed_estimate_props.json
+            vortex_pre2-V2_mesh.bin
+            vortex_pre2-V2_preview.stl

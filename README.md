@@ -36,15 +36,21 @@ Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.
 `python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
 With the calibrated model that check gives 155 s, which is what the real print spun.
 
-## pre1-V2 candidate (not yet physically tested)
+## pre2-V2 candidate (in progress)
 
-The current V2 candidate is tuned for longer spin time, not appearance. It keeps the mass low and concentrates the flywheel mass toward the outer part of the body while maintaining a clearance angle above the hard-launch tilt. The new design is **56.7 mm diameter × 25.5 mm high**, **13.06 g in CAD** (about **14.19 g estimated printed mass** using the V1 P1S G-code correction), with a **12.49°** body-clearance angle. Minimum profile thickness is about 1.7 mm.
+The current candidate is the best genome saved by the four-launch CMA-ES search. The search best scored 173.8 s on the normal launch; the final watertight mesh re-check gives 173.1 s with the same as-printed correction model. The exported revolved mesh is **59.55 mm diameter × 25.11 mm high**, with **12.55 g CAD mass**, a **12.00°** body-clearance angle, and 7,424 triangular faces. The mesh is watertight.
 
-The pre1-V2 candidate was tested in the same full 6-DOF rigid-body simulator as V1. With four standard finger-launch profiles, its estimated as-printed mean is **154.7 s**, versus **136.3 s** for V1 (+13.5%). On 30 identical randomized launch conditions, the means were **142.6 s** versus **120.8 s** (+18.0%). These are simulation results, **not measured spin times**. The estimate applies V1's P1S G-code print factors (mass, moments of inertia, axial centre of mass and 87 µm eccentricity); it is not a substitute for slicing this exact candidate.
+The normal launch is **4° tilt, 0.03 m/s sideways push, full finger-twist energy**. With the V1 P1S G-code print corrections (mass ×1.087, I1 ×1.061, I3 ×1.051, axial centre-of-mass distance ×0.980 and 87 µm eccentricity), the 6-DOF simulation gives:
 
-The 3MF is named Vortex_pre1-V2.3mf. For the P1S, use PLA, 100% concentric infill, 0.24 mm layer height, concentric top/bottom surfaces, random seam, tree supports and a 5 mm brim. Keep the outer wall/infill speeds at 40/60 mm/s and gentle accelerations as for V1. Open it in Bambu Studio and confirm the P1S 0.4 mm nozzle is selected. **Bambu Studio slicing and G-code-based printcheck.py were not run for this candidate** in this build environment. After slicing, run `python printcheck.py Vortex_pre1-V2.3mf vortex_pre1-V2_props.json` to calculate its actual estimated mass and balance from the G-code before printing.
+| Launch | Initial tilt | Side push | Estimated spin |\n|---|---:|---:|---:|\n| Gentle | 3° | 0.02 m/s | 174.0 s |\n| **Normal** | 4° | 0.03 m/s | 173.1 s |\n| Hard | 8° | 0.08 m/s | 130.6 s |\n| Weak twist | 5° | 0.05 m/s | 159.3 s |
 
-Do not call this V2 yet: per the versioning rule it remains pre1-V2 until a real print has been tested and approved. The measured reference remains V1 at 155 s.
+The four-launch mean is **158.0 s**. The normal launch is about **2.5 s better** than the starting pre2-V2 seed under the same print correction, but it does **not** reach the 180 s target. The ideal CAD body without print-mass corrections or eccentricity simulates at **182.0 s** on the normal launch; that is a theoretical balanced-body result, not a realistic P1S prediction.
+
+The P1S correction is still an estimate carried over from V1, not a slice of this geometry. This candidate has **not** been sliced in Bambu Studio and has **not** been physically printed or timed. After opening the 3MF in Bambu Studio, verify the P1S 0.4 mm nozzle, PLA, 0.24 mm layer height, 100% concentric infill, concentric top/bottom, random seam, tree supports and 5 mm brim, then run `printcheck.py` against the resulting G-code. The actual print balance and spin time may differ materially from the 87 µm estimate.
+
+The candidate's gene vector is stored in `seed_pre2-V2.json`. Run `python finalize_seed.py` to regenerate the watertight mesh, properties and 3MF from that seed. The 3-minute target remains an optimisation goal, not a claimed result.
+
+Do not call this V2 until a real print has been tested and approved. The measured reference remains V1 at 155 s.
 
 ## How the design was made
 
@@ -55,7 +61,7 @@ The underside follows the clearance cone from the tip, so all the mass sits as l
 
 1. Each generation makes random changes to the genes.
 2. Every child is spun in the full 6-DOF simulation (below) under 4 finger launches: gentle, normal, hard, and a weak twist.
-3. The reward is the average spin time over four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
+3. The reward gives 90% weight to the normal 4° finger launch and 10% to the mean over all four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
 4. The strategy learns from the ranking which kinds of change pay off and steers its next mutations that way.
 5. When it stops improving, it restarts. Restarts alternate between refining the champion and exploring from a random shape with a larger population.
 
@@ -131,7 +137,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
-| pre1-V2 | **154.7 s simulated** mean over the four standard launches, using V1's P1S print correction; **142.6 s** mean over 30 randomized launches vs V1's 120.8 s (+18.0%). Not physically printed. | New flywheel profile optimised for longer spin time; 56.7 mm diameter, 13.06 g CAD. Awaiting P1S slicing, printcheck and a real timed print. |
+| pre2-V2 | **173.1 s final-mesh simulated estimate** on the normal 4° launch (CMA-ES search best: 173.8 s); 159.3 s mean over four final-mesh launches. Not physically printed; 180 s target not yet verified. | Optimised candidate, watertight mesh, 59.55 mm diameter, 12.55 g CAD. |
 
 ### Dreidel versions (part of V1, not printed)
 

@@ -21,15 +21,15 @@ TIP_HALF_ANGLE = 40          # deg
 TIP_R = 0.4e-3               # m, effective printed tip radius
 TIP_STICK = 4.0              # mm of stick between the tip cone and the body, so the tip is not right under the bowl (issue #1)
 BOSS = 0.15                  # the underside dips gently (15 %) from the foot of the stick to the clearance cone
-GRIP = 16.0                  # free stem above the highest point of the body, for the fingers (13 was too short: issue #1)
+GRIP = 16.10                 # free stem above the body (16 or more: issue #1); 16.10 puts the layer grid where the printed tip is sharp and the steps keep the rim clearance (printcheck.py)
 GRIP_R = 3.5                 # finger grip radius above the disc (7 mm; a 5 mm stem was hard to twist: issue #1)
 GRIP_WALL = 0.8              # the grip is a tube with this wall (2 lines of a 0.4 mm nozzle; stiffer in bending than the old solid 5 mm stem)
 MIN_TOUCH = 13.5             # deg, least tilt at which the body may touch the table (12 was too low for a hand launch: issue #1)
 MAX_R = 40.0                 # palm-sized
 FINGER_V, FINGER_E = 0.47, 0.061   # finger twist limits: stem surface speed m/s, energy J
 AIR_SCALE, PIVOT_SCALE = 0.631, 3.249   # calibrated by calibrate.py on the old top (142 s) and the printed model of V1 (155 s)
-# As printed vs CAD, from the sliced P1S G-code of V1 and pre4-V2 (printcheck.py): both agree within 0.1 %.
-PRINT = dict(m=1.016, I1=1.016, I3=1.016, l=0.97, e=6e-6)
+# As printed vs CAD, from the printed model of pre5-V2 (printcheck.py): beads, layer steps (lower rim clearance), last tip layer.
+PRINT = dict(m=1.015, I1=1.016, I3=1.016, l=0.977, k_air=1.001, e=15e-6, tip_r=0.26e-3, dtouch=0.93)
 EDGE_R, FILLET_R, MIN_T = 0.55, 1.0, 1.2   # edge rounding, inner fillets, thinnest wall (mm; 1.2 = 5 layers of 0.24, a lighter inner disc)
 K = 16                       # thickness stations from the stem to the rim
 # genes (evolve.py works in [0, 1] per gene): outer radius, clearance angle (deg), stem radius, thicknesses
@@ -101,9 +101,9 @@ def pivot_torque(m, mu=0.3, tip_r=TIP_R, E_table=12e9, nu_table=0.3):
 
 
 def as_printed(d):
-    """Estimate P1S printed properties using V1 G-code corrections; replace after slicing V2."""
-    out = dict(d, m=d['m'] * PRINT['m'], I1=d['I1'] * PRINT['I1'],
-               I3=d['I3'] * PRINT['I3'], l=d['l'] * PRINT['l'], e=PRINT['e'])
+    """Estimate the printed top from the CAD one (PRINT); printcheck.py gives the exact printed model."""
+    out = dict(d, m=d['m'] * PRINT['m'], I1=d['I1'] * PRINT['I1'], I3=d['I3'] * PRINT['I3'], l=d['l'] * PRINT['l'], e=PRINT['e'],
+               k_air=d['k_air'] * PRINT['k_air'], tip_r=PRINT['tip_r'], touch=d['touch'] - PRINT['dtouch'])
     out['t'], out['w0'], out['wc'] = spin_time(out)
     return out
 

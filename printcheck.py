@@ -152,4 +152,9 @@ def report(name, d, offset_um=None):
 if __name__ == '__main__':
     props = json.load(open(sys.argv[2]))
     report('model (solid)', props)
-    report('as printed', *printed_props(sys.argv[1], props))
+    out = sys.argv[2].replace('_props.json', '_printed')
+    d, e = printed_props(sys.argv[1], props, mesh_out=out + '_mesh.bin')
+    report('as printed', d, e)
+    d = {k: v for k, v in d.items() if not isinstance(v, (list, dict))}; d['name'] = props.get('name', '') + ' - printed model'
+    json.dump(d, open(out + '_props.json', 'w'), indent=1)
+    print('printed model:', out + '_props.json', '| tip radius %.2f mm, rim touches at %.2f deg' % (d['tip_r'] * 1e3, d['touch']))

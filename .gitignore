@@ -8,3 +8,4 @@ __pycache__/
 *_preview.stl
 *.tmp
 store/files/
+*_printed_mesh.bin

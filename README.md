@@ -33,32 +33,36 @@ Also on [MakerWorld](https://makerworld.com/en/models/3761677-vortex-v1-longest-
 
 Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.24 and the supports are on. OrcaSlicer and PrusaSlicer were not tested.
 
-`python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
-With the calibrated model that check gives 155 s, which is what the real print spun.
+`python printcheck.py Vortex_V1.3mf vortex_V1_props.json` builds the printed model of V1 from the G-code (see [The printed model](#the-printed-model)): 21.9 g, a 0.58 mm printed tip, the centre of mass 16 µm off the tip axis.
+With the calibrated model it spins 155 s, which is what the real print spun.
 
-## pre4-V2 candidate (in progress)
+## pre5-V2 candidate (in progress)
 
-pre4-V2 keeps the comfort of pre3-V2 ([issue #1](https://github.com/giamat13/Vortex-spinning-top/issues/1): 7 mm hollow grip 16 mm long, tip on a 4 mm stick, body touches the table only at 13.5°) and goes after the spin time the print loses.
+pre5-V2 aims to be as easy to spin as pre4-V2 and to hold up on a rough wooden table, with a tip that prints clean. It keeps the comfort of issue #1: a 7 mm hollow grip, 16.1 mm free above the body, the tip on a 4 mm stick, and the body touching the table only at 13.5° of tilt in the CAD shape.
 
-- **Measured, not estimated, print balance:** slicing pre3-V2 for a P1S (`printcheck.py`) showed that it prints at 14.96 g with its centre of mass **180 µm** off the axis, so it would spin about **159 s**, not the 171 s of the estimate. Most of the imbalance came from the concentric solid infill.
-- **Zig-zag infill instead of concentric** (sparse and internal solid): the imbalance drops to about 90-110 µm.
-- **0.28 mm layers:** of 0.16, 0.20, 0.24 and 0.28 mm, 0.28 gave the best balance (91 µm) and the lightest top (13.86 g).
-- **Slightly smaller and lighter body:** 60.3 mm instead of 62.6 mm, thinner tip stick (2.8 mm instead of 3.6 mm), 12.5 g CAD. Found by single-parameter sweeps (no evolution) against the measured print corrections.
+**What the pre4-V2 print taught.** It spun 2:30 on rough wood and 2:43 on smooth marble. V1, spun by the same hands on the same marble, gave 2:20. So the light V2 body is better for the same launch (+16 %). V1's 2:35 on wood came from a more practised launcher, not from the heavier shape. Searched by hand from three starts (pre4-V2, V1's body with the V2 grip, and a 50/50 blend), every search ended at a light top: in the physics a heavier top loses on every launch and on wood too. The tip of the pre4-V2 print was not clean.
 
-Sliced for a P1S (Bambu Studio command line, the settings stored in the 3MF), the 6-DOF simulation gives:
+**What is new:**
+- **The printed model** ([below](#the-printed-model)): the design is now judged on the top rebuilt from the G-code, not on the CAD solid. It showed that where the layers fall matters by up to 13 s.
+- **Layer phase:** the grip is 16.10 mm instead of 16.00 mm, so the last layer of the tip is a small dot (a 0.25 mm tip, not 0.48 mm) and the layer steps lower the rim clearance only to 12.6° (12.0° at 16.00 mm). The good window is 16.07 to 16.14 mm; the middle was chosen.
+- **A cooling pillar:** a throw-away tube printed beside the top. The printer visits it every layer, so each tiny tip layer gets about 2 s under the fan instead of about 0.2 s. A tip printed hot comes out soft and rounded. Throw the pillar away after printing.
+- **Thicker tip stick:** 3.6 mm (pre4-V2: 2.8 mm).
+- **Concentric infill again:** the switch to zig-zag in pre4-V2 rested on a bug in `printcheck.py` (it counted the filament pushed back after every retraction as printed plastic, about 10 % of the mass, at the seam points). Fixed; on the printed model both patterns balance the same.
+- **Shape:** 61.9 mm diameter, 12.1 g CAD, 12.3 g printed. It is almost the pre4-V2 shape: the hand search found only +0.3 s more.
 
-| Launch | Initial tilt | Side push | pre4-V2 (sliced) | pre3-V2 (sliced) |
-|---|---:|---:|---:|---:|
-| Gentle | 3° | 0.02 m/s | 169.2 s | 161.0 s |
-| **Normal** | 4° | 0.03 m/s | **168.0 s** | 159.2 s |
-| Hard | 8° | 0.08 m/s | 140.7 s | 128.6 s |
-| Weak twist | 5° | 0.05 m/s | 155.3 s | 146.8 s |
+Printed model (P1S, 0.28 mm layers, the settings in the 3MF), calibrated model, reference launch:
 
-Under the older V1-based estimate that gave pre3-V2 170.9 s, pre4-V2 gives 171.2 s: the shape is almost the same, and the gain is in how it prints. The 3-minute target was **not** reached. The numbers above are predictions made before printing, and they were too high.
+| Launch | Initial tilt | Side push | pre5-V2 | pre4-V2 | V1 |
+|---|---:|---:|---:|---:|---:|
+| Gentle | 3° | 0.02 m/s | 190 s | 190 s | 155 s |
+| **Normal** | 4° | 0.03 m/s | **188 s** | 188 s | 155 s |
+| Hard | 8° | 0.08 m/s | **148 s** | 144 s | 76 s |
+| Weak twist | 5° | 0.05 m/s | 175 s | 174 s | 138 s |
+| Rough wood (tip friction ×1.5) | 4° | 0.03 m/s | 157 s | 155 s | 117 s |
 
-**Real print (P1S, finger launch):** on a rather rough wooden table the good runs were 2:30, 2:25, 2:20 and 2:20 (150 s best); other runs were 1:58 (a strong straight launch), 1:40 (a gentle one) and 2:01 (a poor launch). On very smooth marble it spun **2:43 (163 s)**. The printed tip is not perfect. For comparison, V1 spun by the same person on the same marble: 2:20 (140 s); V1's 2:35 on wood was a different, more practised launcher. So pre4-V2 is easier to spin well (+16 % on marble for the same hands), while a practised launcher still gets more out of V1 on wood.
+The model sees pre5-V2 almost equal to pre4-V2. Its real gain should come from the clean tip, which the model cannot see (the tip is taken as the G-code draws it). The reference launch is the practised one; pre4-V2 launched by less practised hands gave 150 s on wood (the model: 188 s), so expect about 80 to 90 % of these numbers from an average launch. Not yet printed.
 
-`seed_pre4-V2.json` holds the shape; `python finalize_seed.py` rebuilds the mesh, properties and 3MF.
+`seed_pre5-V2.json` holds the shape; `python finalize_seed.py` builds the mesh, properties and 3MF; `python printcheck.py Vortex_pre5-V2.3mf vortex_pre5-V2_props.json` builds and spins the printed model.
 
 ## How the design was made
 
@@ -79,7 +83,7 @@ All five restarts, including the ones from random shapes, ended within 0.2 % of 
 The simulation and reward model:
 
 - **Air drag** is the main loss. It uses the laminar von Kármán rotating-disc torque and skin friction on walls, summed along the outline, and scales as R⁴·ω^1.5.
-- **Tip friction** is spin friction over the Hertz or plastic contact patch of a 0.4 mm printed tip.
+- **Tip friction** is spin friction over the Hertz or plastic contact patch of the printed tip (0.4 mm unless the printed model gives its radius).
 - **The finger launch is limited** by stem surface speed (0.47 m/s) and by energy (61 mJ). Making the top heavier therefore lowers its launch speed, which keeps the optimisation honest.
 - **Rim clearance:** the body may touch the table only at 13.5° of tilt or more (12° up to pre2-V2, which was too low for a hand launch). Without this limit the evolution lowered it to 8.8°, which would barely survive a hard launch.
 - **Grip and tip:** a fixed 7 mm hollow tube, 16 mm free above the body, and a fixed 4 mm stick under the tip cone. It is not a gene, so the evolution cannot trade comfort for spin time.
@@ -108,30 +112,44 @@ python simulate.py vortex_V1_props.json run_V1 &   # simulate the design
 python evolve.py --finalize                                  # build the current V2 candidate 3MF and mesh
 python simulate.py vortex_pre1-V2_printed_estimate_props.json run_pre1-V2 &  # estimated P1S candidate
 python simulate.py old run_old &                         # simulate the reference top
+python printcheck.py Vortex_pre5-V2.3mf vortex_pre5-V2_props.json   # printed model from the G-code (needs Bambu Studio)
+python simulate.py vortex_pre5-V2_printed_props.json run_pre5-V2 &  # spin the printed model
 # open http://127.0.0.1:8765/viewer.html?run=run_V1   (live 3D view)
 python simulate.py vortex_V1_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
 ```
 
 Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved next to the files as `<run>.webm`.
 
+## The printed model
+
+`printcheck.py` slices the 3MF with the Bambu Studio command line (P1S) and rebuilds the top from the G-code:
+
+- every extruded bead with its line width and layer height (the re-priming after a retraction is not counted);
+- mass, centre of mass and the full inertia tensor, so the spin axis is the real principal axis and the tip can sit off it;
+- the outline with its layer steps, so the rim clearance is the printed one (the steps lower it by about 1°); air drag uses the outline smoothed over the steps, which sit inside the ~0.4 mm air layer that turns with the top;
+- the printed tip: the last layer is a cap of its radius and layer height (never sharper than half a line);
+- a voxel mesh of the printed top for the viewer (`*_printed_mesh.bin`, not stored in git).
+
+The 6-DOF simulation then runs on that model, with its own tip radius.
+
 ## Model calibration
 
-The model has two uncertain numbers: how much air drag the top really has, and how much friction its printed tip has. `calibrate.py` fits both to real prints, spun by hand and timed with a watch:
+The model has two uncertain numbers: how much air drag the top really has, and how much friction its printed tip has. `calibrate.py` fits both to real prints, spun by hand and timed with a watch, on their printed models:
 
 | Top | Real | Model |
 |---|---|---|
-| the first top, ideal body | 2:22 (142 s) | 137 s |
-| Vortex V1, as printed | 2:35 (155 s) | 149 s |
-| Vortex pre4-V2, as printed, rough wood | 2:30 (150 s) | 162 s |
+| the first top, ideal body | 2:22 (142 s) | 142 s |
+| Vortex V1, printed model | 2:35 (155 s) | 155 s |
+| Vortex pre4-V2, printed model (check, not fitted: less practised launcher) | 2:30 on wood, 2:43 on marble | 189 s |
 
-The fit multiplies the air drag by 0.67 and the tip friction by 3.2 (`AIR_SCALE`, `PIVOT_SCALE` in `design.py`). Before it, the model gave 123 s for the first top (too low) and 202 s for V1 (too high).
-Every later print should be added to `calibrate.py`, so the model gets more exact.
-
-Check that was not used in the fit: a worse launch of V1 spun 2:15 (135 s). The model gives 97 s to 157 s for V1 depending on the launch (a weak twist gives 136 s), so this is inside its range.
+The fit multiplies the air drag by 0.63 and the tip friction by 3.25 (`AIR_SCALE`, `PIVOT_SCALE` in `design.py`).
+pre4-V2 is not in the fit: it was launched by other hands, which got only 2:20 out of V1 on marble. Every later print should be added to `calibrate.py`, launched the same way, so the model gets more exact.
 
 ## Limits of the model
 
-- Three prints and two numbers: the model misses each of them by 4 to 8 %. The table surface and the quality of the printed tip are not in the model.
+- Two prints fix two numbers; the third (pre4-V2) was launched by other hands, so it cannot test the fit. The model gives pre4-V2 188 s; those hands got 150 s on wood and 163 s on marble.
+- The table is not in the model, except as more tip friction for rough wood.
+- The tip is taken as the G-code draws it. A tip printed hot, or worn, is blunter and spins less.
 - The finger launch is the same estimate for every top (a limit on stem speed and energy). A weaker or stronger twist moves V1 by about 4 % per 10 % of launch energy.
 - The balance of a real print is taken from the G-code. Real printers differ a little from it.
 - Compare designs by their relative difference, which is more reliable than the absolute seconds.
@@ -150,6 +168,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V2 | **173.1 s final-mesh simulated estimate** on the normal 4° launch (CMA-ES search best: 173.8 s); 159.3 s mean over four final-mesh launches. Not physically printed; 180 s target not yet verified. | Optimised candidate, watertight mesh, 59.55 mm diameter, 12.55 g CAD. |
 | pre3-V2 | **170.9 s final-mesh simulated estimate** on the normal 4° launch; 142.5 s on the hard 8° launch (pre2-V2: 130.6 s); 160.7 s mean over four launches. Not physically printed. | Easy to spin (issue #1): 7 mm hollow grip, 16 mm long; tip on a 4 mm stick; body touches the table at 13.5° instead of 12°; 1.2 mm inner disc. 62.6 mm diameter, 13.3 g CAD. |
 | pre4-V2 | **150 s measured** (2:30, rough wooden table; 163 s on smooth marble). Predicted before printing: 168.0 s. | Same comfort as pre3-V2; zig-zag infill and 0.28 mm layers halve the print imbalance; 60.3 mm diameter, 12.5 g CAD. |
+| pre5-V2 | **188 s printed-model simulation** on the reference 4° launch (pre4-V2 on the same model: 188 s; measured 150 s by other hands); 148 s on the hard launch, 157 s on rough wood. Not physically printed. | Same comfort; judged on the printed model; layer phase set by a 16.10 mm grip for a sharp printed tip; cooling pillar for a clean tip; 3.6 mm tip stick; concentric infill. 61.9 mm diameter, 12.1 g CAD. |
 
 ### Dreidel versions (part of V1, not printed)
 

@@ -144,8 +144,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add evo_pre2-V2.json seed_pre2-V2.json README.md Vortex_pre2-V2.3mf \
             vortex_pre2-V2_props.json vortex_pre2-V2_printed_estimate_props.json \
-            vortex_pre2-V2_mesh.bin vortex_pre2-V2_preview.stl
-          git commit -m "finalize pre2-V2: normal spin 173.8 s simulated champion [skip ci]"
+            vortex_pre2-V2_mesh.bin
+          git commit -m "finalize pre2-V2: normal spin 173.8 s search / final mesh check [skip ci]"
           git push origin HEAD:pre2-V2
       - name: Upload the frozen candidate package
         if: always()

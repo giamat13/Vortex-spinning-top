@@ -5,14 +5,13 @@ child on the simulated table under several finger launches, and learns from the 
 directions of change pay off (it adapts its mutation distribution). Restarts alternate between
 refining the champion and exploring from a random shape with a larger population.
 
-Reward = the calibrated model on the top as printed (design.as_printed). Starts from V1 (seed_V1.json); the baseline is V1 as printed.
 Run:  python evolve.py <until HH:MM>   (live page: http://127.0.0.1:8765/evolution.html)
       python evolve.py --finalize      (3MF + props from the champion saved so far)
 """
 import ctypes, datetime, json, os, sys, time
 import multiprocessing as mp
 import numpy as np, cma
-from design import as_printed, evaluate, finalize, genome, unit, GENES, VERSION, NAME
+from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME
 from simulate import spin_test, run
 
 LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
@@ -29,7 +28,7 @@ def fitness(x):
         d = evaluate(genome(x))
         if d is None:
             return 0.0, None
-        times = exam(as_printed(d))
+        times = exam(d)
         xy = np.round(np.array(d['p'].simplify(0.05).exterior.coords), 2).tolist()
         return float(np.mean(times)), dict(times=[round(t, 1) for t in times], m=round(d['m'] * 1e3, 2),
                                            touch=round(d['touch'], 2), outline=xy)
@@ -62,7 +61,7 @@ def main(until):
     now = datetime.datetime.now()
     end = now.replace(hour=int(until[:2]), minute=int(until[3:]), second=0)
     end += datetime.timedelta(days=end <= now)
-    seed = json.load(open('seed_V1.json'))
+    seed = json.load(open('seed_pre3.json'))
     base = json.load(open(BASE))
     state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
         version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
@@ -75,7 +74,7 @@ def main(until):
     while datetime.datetime.now() < end:
         k = state['restart'] = state['restart'] + 1
         best = state['best']
-        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from V1
+        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from pre3
         elif k % 2: x0, s0 = best['x'], 0.05                                  # refine the champion
         else: x0, s0 = rng.random(len(GENES)).tolist(), 0.3                   # explore elsewhere
         pop = min(28 * 2 ** (k // 2), 448)

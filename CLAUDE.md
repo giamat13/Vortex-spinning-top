@@ -10,3 +10,10 @@
 - A committed preN is frozen: never change it or give new files/runs its name. Anything new (even a re-check of the same shape under a fixed model) belongs to the version in progress (preN+1).
 - Releases are automatic (`.github/workflows/release.yml`): a push to main whose `VERSION` has no release yet creates one, as a GitHub pre-release for `preN-VM` and a full release for `VM`, with the 3MF attached. So the README versions table row for a new version must exist before that push.
 - Measured on real prints (finger launch): the first top 2:22 (142 s), Vortex V1 2:35 (155 s). The simulation is calibrated to them (`AIR_SCALE`, `PIVOT_SCALE` in design.py, fitted by `calibrate.py`). Add every new real print to `calibrate.py` and refit.
+
+## Simulation and naming rules
+
+- Name files and runs after the design the user says they are. A report's label (for example "C") does not rename the design; if the user corrects a name, fix the files and runs, and do not keep the old name.
+- Before saying a viewer is open, check that the run has frames (the `.bin` is not just a few frames) and that the mesh is a closed solid of the right height. A run that falls in the first 0.1 s shows nothing; use a launch tilt where the top spins, and say which tilt was used.
+- Never overwrite or delete a run or props file that is not yours to remove without the user's confirmation.
+- Untracked data files (for example `C_profile.csv`, `eitan_variants.json`) are not committed unless the user asks.

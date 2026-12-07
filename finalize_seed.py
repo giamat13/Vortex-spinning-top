@@ -1,4 +1,4 @@
-"""Build the current pre2-V2 seed into a watertight mesh and P1S-ready 3MF.
+"""Build the current version's seed into a watertight mesh and P1S-ready 3MF.
 
 Run from the repository root:
     python finalize_seed.py

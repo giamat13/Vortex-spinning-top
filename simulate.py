@@ -15,7 +15,7 @@ from math import sqrt, pi
 import numpy as np
 import numba as nb
 import design
-from design import pivot_torque, FINGER_V, FINGER_E, R_STEM, TIP_R, G, RHO_AIR, NU
+from design import pivot_torque, FINGER_V, FINGER_E, TIP_R, G, RHO_AIR, NU
 
 # the original top (מקור), measured from its 3MF before it was retired, for comparison
 OLD = dict(name='old top', mesh=None, m=9.35e-3, I1=2.58e-6, I3=4.96e-6, l=13.33e-3, touch=20.3,
@@ -130,7 +130,7 @@ def setup(d, spin_rps=None, mu=0.3, c_rr=0.003, tilt0=4.0, v0=0.03, energy=1.0):
     m, I3, L = d['m'], d['I3'], d['l'] - TIP_R
     e = d.get('e', 0.0)                                   # centre of mass off the axis (imbalance of a real print), m
     P = np.array([m, d['I1'], I3, L, pivot_torque(m, mu) / (m * G), design.AIR_SCALE * d['k_air'], d['k_arm'], mu, c_rr, e])
-    w0 = 2 * pi * spin_rps if spin_rps else min(FINGER_V / (d.get('r_stem', R_STEM) * 1e-3), sqrt(2 * FINGER_E * energy / I3))
+    w0 = 2 * pi * spin_rps if spin_rps else min(FINGER_V / (design.grip_r(d) * 1e-3), sqrt(2 * FINGER_E * energy / I3))
     th = np.radians(180 - tilt0); q0 = np.array([np.cos(th / 2), np.sin(th / 2), 0, 0])   # tip down, tilted
     return P, np.r_[-rot(q0) @ [e, 0, L] + [0, 0, TIP_R], v0, 0, 0, q0, 0, 0, -w0], w0
 

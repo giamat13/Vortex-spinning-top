@@ -27,14 +27,15 @@ def slice_3mf(path):
 
 def deposits(gcode, piece=0.5):
     """Beads of the part: x, y, z (mm, z = middle of the layer), filament length (mm), line width, layer height.
-    Lines and arcs are cut into pieces of about `piece` mm."""
+    Lines and arcs are cut into pieces of about `piece` mm. Last column: the object id."""
     assert 'M83' in gcode, 'expects relative extrusion (Bambu default)'
-    out, x, y, z, lh, w, part, debt = [], 0.0, 0.0, 0.0, 0.2, 0.42, False, 0.0
+    out, x, y, z, lh, w, part, debt, obj = [], 0.0, 0.0, 0.0, 0.2, 0.42, False, 0.0, 0
     for line in gcode.splitlines():
         if line.startswith('; FEATURE:'): part = not any(k in line.lower() for k in NOT_PART)
         elif line.startswith('; Z_HEIGHT:'): z = float(line[11:])
         elif line.startswith('; LAYER_HEIGHT:'): lh = float(line[15:])
         elif line.startswith('; LINE_WIDTH:'): w = float(line[13:])
+        elif line.startswith('; OBJECT_ID:'): obj = int(line[12:])
         if not line.startswith(('G0 ', 'G1 ', 'G2 ', 'G3 ')): continue
         v = dict(NUM.findall(line.split(';')[0]))
         nx, ny, e = float(v.get('X', x)), float(v.get('Y', y)), float(v.get('E', 0))
@@ -51,7 +52,7 @@ def deposits(gcode, piece=0.5):
             else:
                 n = max(1, int(np.hypot(nx - x, ny - y) / piece)); f = (np.arange(n) + 0.5) / n
                 px, py = x + (nx - x) * f, y + (ny - y) * f
-            out.append(np.c_[px, py, np.full(n, z - lh / 2), np.full(n, e / n), np.full(n, w), np.full(n, lh)])
+            out.append(np.c_[px, py, np.full(n, z - lh / 2), np.full(n, e / n), np.full(n, w), np.full(n, lh), np.full(n, obj)])
         x, y = nx, ny
     return np.vstack(out)
 
@@ -116,6 +117,7 @@ def printed_props(path, props, mesh_out=None):
     Returns (props, CM offset from the tip axis in um)."""
     gcode, cfg = slice_3mf(path)
     P = deposits(gcode)
+    ids, fil = np.unique(P[:, 6], return_inverse=True); P = P[fil == np.bincount(fil, P[:, 3]).argmax()]   # the top, not the cooling pillar
     rho = float(cfg['filament_density'][0]) * 1e3                       # kg/m^3
     dm = P[:, 3] * np.pi * (float(cfg['filament_diameter'][0]) / 2) ** 2 * 1e-9 * rho   # kg
     xyz = P[:, :3] * 1e-3

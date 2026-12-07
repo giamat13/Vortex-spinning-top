@@ -8,18 +8,19 @@ refining the champion and exploring from a random shape with a larger population
 Run:  python evolve.py <until HH:MM>   (live page: http://127.0.0.1:8765/evolution.html)
       python evolve.py --finalize      (3MF + props from the champion saved so far)
 """
-import ctypes, datetime, json, os, sys, time
+import ctypes, datetime, json, os, subprocess, sys, time
 import multiprocessing as mp
 import numpy as np, cma
-from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME
+from design import evaluate, finalize, genome, unit, GENES, VERSION, NAME, as_printed
 from simulate import spin_test, run
 
 LAUNCHES = [(3, 0.02, 1.0), (4, 0.03, 1.0), (8, 0.08, 1.0), (5, 0.05, 0.8)]   # tilt deg, push m/s, twist energy
-STATE, BASE = f'evo_{VERSION}.json', f'vortex_{VERSION}_base_props.json'
+STATE, BASE = f'evo_{VERSION}.json', 'V1:vortex_V1_props.json'   # from git history (tag V1)
 
 
 def exam(d):
-    return [spin_test(d, *L)[0] for L in LAUNCHES]
+    printed = as_printed(d)
+    return [spin_test(printed, *L)[0] for L in LAUNCHES]
 
 
 def fitness(x):
@@ -49,20 +50,25 @@ def save(state):
 def final(state):
     g = state['best']['genome']
     d = finalize(g, NAME, f'vortex_{VERSION}', f'Vortex_{VERSION}.3mf')
-    d.update(json.load(open(f'vortex_{VERSION}_props.json')))
-    state['final'] = dict(times=exam(d), std=run(d, f'run_{VERSION}')['t'], hard=run(d, f'run_{VERSION}_hard', tilt0=8, v0=0.08)['t'],
-                          m=d['m'], l=d['l'], touch=d['touch'], wc=d['wc'], w0=d['w0'])
+    printed = as_printed(d)
+    printed.update(name=f'{NAME} — as-printed P1S estimate', mesh=f'vortex_{VERSION}_mesh.bin')
+    json.dump(printed, open(f'vortex_{VERSION}_printed_estimate_props.json', 'w'), indent=1)
+    state['final'] = dict(times=exam(d), std=run(printed, f'run_{VERSION}')['t'],
+                          hard=run(printed, f'run_{VERSION}_hard', tilt0=8, v0=0.08)['t'],
+                          m_ideal=d['m'], m_print_est=printed['m'], l=printed['l'],
+                          touch=d['touch'], wc=printed['wc'], w0=printed['w0'])
     save(state)
     print('final', json.dumps(state['final']))
 
 
 def main(until):
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)        # keep the PC awake while running
+    if os.name == 'nt':
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)    # keep Windows awake while running
     now = datetime.datetime.now()
     end = now.replace(hour=int(until[:2]), minute=int(until[3:]), second=0)
     end += datetime.timedelta(days=end <= now)
-    seed = json.load(open('seed_pre3.json'))
-    base = json.load(open(BASE))
+    seed = json.load(open(f'seed_{VERSION}.json'))
+    base = json.loads(subprocess.check_output(['git', 'show', BASE]))
     state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
         version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
         baseline=dict(times=[round(t, 1) for t in exam(base)]), seed_outline=fitness(unit(seed))[1]['outline'])

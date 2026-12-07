@@ -18,7 +18,7 @@ CACHE = 'vortex_V1_printed_props.json'
 
 def v1_printed():
     if not os.path.exists(CACHE):
-        d, _ = printed_props('Vortex_V1.3mf', json.load(open('vortex_V1_props.json')))
+        d, _ = printed_props('Vortex_V1.3mf', json.load(open('vortex_pre1-V2_props.json')))
         json.dump(d, open(CACHE, 'w'), indent=1)
     return json.load(open(CACHE))
 

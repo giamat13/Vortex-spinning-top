@@ -61,7 +61,7 @@ def main(until):
     now = datetime.datetime.now()
     end = now.replace(hour=int(until[:2]), minute=int(until[3:]), second=0)
     end += datetime.timedelta(days=end <= now)
-    seed = json.load(open('seed_pre3.json'))
+    seed = json.load(open('seed_V1.json'))
     base = json.load(open(BASE))
     state = json.load(open(STATE)) if os.path.exists(STATE) else dict(
         version=VERSION, evals=0, gen=0, restart=-1, hist=[], best=None,
@@ -74,7 +74,7 @@ def main(until):
     while datetime.datetime.now() < end:
         k = state['restart'] = state['restart'] + 1
         best = state['best']
-        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from pre3
+        if k == 0 or best is None: x0, s0 = unit(seed), 0.15                 # start from V1
         elif k % 2: x0, s0 = best['x'], 0.05                                  # refine the champion
         else: x0, s0 = rng.random(len(GENES)).tolist(), 0.3                   # explore elsewhere
         pop = min(28 * 2 ** (k // 2), 448)

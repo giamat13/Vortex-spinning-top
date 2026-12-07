@@ -3,9 +3,9 @@
 A 3D-printable spinning top designed for one goal: to keep spinning as long as possible without falling.
 It is printed in PLA only (no metal parts), spun by hand, and the shape is optimised with physics.
 
-Current version: **V1**, the first shape found by evolution, printed and tested. See [Versions](#versions).
+Current version: **V1**, the first shape found by evolution, printed and tested. In progress: **pre1-V2** (same shape, new print settings, not printed yet). See [Versions](#versions).
 
-![Cross-section of Vortex V1 (evolved) compared with pre3-V1](docs/vortex_V1.png)
+![Cross-section of Vortex V1 (evolved) compared with pre3-V1](docs/vortex_pre1-V2.png)
 
 | | Vortex V1 |
 |---|---|
@@ -20,20 +20,18 @@ Current version: **V1**, the first shape found by evolution, printed and tested.
 
 ## Print it
 
-Also on [MakerWorld](https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top#profileId-4329810) (V1; dreidel versions: [NGHP](https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top#profileId-4333339), [NGHSH](https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top#profileId-4333346)), [Thingiverse](https://www.thingiverse.com/thing:7447334) and [Printables](https://www.printables.com/model/1945296-vortex-v1-longest-spinning-3d-printed-top). Open `Vortex_V1_parts.3mf` in Bambu Studio (choose "Open as project"). It is one object with three parts (stem, disc, rim) so each can get its own colour; `Vortex_V1.3mf` is the same top as one part, the one that was timed. Neither has letters. It works on any printer: it has no printer inside, so choose your own printer and PLA filament, and the print settings stay with the model:
+The approved V1 files are on the [V1 release](https://github.com/GIAMAT13/Vortex-spinning-top/releases/tag/V1).
 
-- Layer height: **0.24 mm**. `printcheck.py` rebuilds the printed top from the G-code; of 0.08 to 0.24 mm, this layer height printed the best-balanced top.
-- Infill: **100 %**, concentric. The spin time depends on a heavy rim, and round paths spread the mass evenly around the axis.
-- Top and bottom surfaces: concentric
-- Seam: random. An aligned seam puts the centre of mass 5 times further off the axis.
-- Speeds: slow (outer wall 40 mm/s, infill 60 mm/s) and gentle accelerations. Time does not matter here.
+`Vortex_pre1-V2.3mf` (not printed yet) is one PLA part with its print settings stored on the model:
+
+- Layer height: 0.16 mm, finer toward the tip
+- Infill: 100 %, concentric; concentric top and bottom surfaces
+- Seam: random
+- Supports: slim tree, with a second filament for the support interface
+- Brim: 6 mm
 - Orientation: as provided (stem on the bed, tip up)
-- Supports: on, tree style, under the disc and rim
-- Brim: 5 mm, because the stem has a small footprint
 
-Checked by slicing for a P1S and for an A1. Check that the layer height reads 0.24 and the supports are on. OrcaSlicer and PrusaSlicer were not tested.
-
-`python printcheck.py Vortex_V1.3mf vortex_V1_props.json` simulates the top as it would print: its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
+`python printcheck.py Vortex_<VERSION>.3mf vortex_<VERSION>_props.json` simulates the top as it would print. For V1 (its own print settings): its weight from the G-code (23.4 g), and the centre of mass 87 µm off the axis, which costs about 10 % of the spin time.
 With the calibrated model that check gives 155 s, which is what the real print spun.
 
 ## How the design was made
@@ -79,10 +77,10 @@ pip install -r requirements.txt
 python server.py 8765 &                                  # local viewer server
 python evolve.py 07:15                                   # evolve until 07:15, then write Vortex_<VERSION>.3mf
 # open http://127.0.0.1:8765/evolution.html              (live evolution)
-python simulate.py vortex_V1_props.json run_V1 &   # simulate the design
+python simulate.py vortex_pre1-V2_props.json run_pre1-V2 &   # simulate the design
 python simulate.py old run_old &                         # simulate the reference top
-# open http://127.0.0.1:8765/viewer.html?run=run_V1   (live 3D view)
-python simulate.py vortex_V1_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
+# open http://127.0.0.1:8765/viewer.html?run=run_pre1-V2   (live 3D view)
+python simulate.py vortex_pre1-V2_props.json run_hard - 8 0.08   # hard launch: 8 deg tilt, 8 cm/s push
 ```
 
 Add `&record=1` to the viewer URL to record a 1080p/60 fps video. It is saved next to the files as `<run>.webm`.
@@ -119,12 +117,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre2-V1 | 190.5 s simulated | air drag model now includes the ring's inner wall; squarer, lower and wider ring on a thinner disc. +9 % over pre1's shape under the same model |
 | pre3-V1 | 204.9 s simulated (210.1 s under the V1 model) | disc and ring underside follow the 12° clearance cone, so the centre of mass drops 1.1 mm. +7.6 % over pre2 |
 | V1 | **155 s measured** (2:35, real print on a P1S); the model was calibrated to it (155 s as printed, 170 s ideal); 223.2 s under the earlier uncalibrated model | free-form shape found by an overnight evolution with the full simulation as the reward. +6.2 % over pre3's shape under the same model. Approved after the real print |
-
-### Dreidel versions (part of V1, not printed)
-
-`Vortex_V1_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_V1_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
-To disturb the spin as little as possible, each letter is a separate part sitting 0.4 mm below the wall, so it shows as a shallow groove in one colour, and as a coloured letter in two. Only 0.012 g is left out (0.05 %), and the four letters have equal volume, so the centre of mass stays on the axis (under 2 µm). They were not printed: they are close enough to V1 that a print would add little (as-printed check: 155 to 157 s, like V1).
-The `store/` folder has the MakerWorld page text, pictures and the files.
+| pre1-V2 | not printed yet (same shape as V1) | single print, PLA, no steel balls: the V1 shape with new print settings (variable layer height, slim tree supports) |
 
 ## License
 

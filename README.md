@@ -40,7 +40,7 @@ With the calibrated model that check gives 155 s, which is what the real print s
 
 This branch starts directly from `main`. The previous `pre1-V2` geometry is used only as the initial seed for a new, independent V2 optimisation; this branch is not based on the `eitan` branch.
 
-The design target is **at least 180 seconds (3 minutes) on the normal finger launch**. A preliminary closed mesh was evaluated with the full adaptive 6-DOF model and the existing V1 P1S print corrections (including the 87 µm estimated centre-of-mass offset): **52.75 mm diameter × 25.78 mm high, 11.36 g CAD mass**. The four launch times were **169.9, 169.2, 126.9 and 155.9 s** (155.5 s mean). Under the same simulator, the pre1-V2 reference was 154.7 s mean. This is a small improvement, but **the 3-minute target has not been reached for the P1S estimate**. With a perfectly balanced ideal body (no print correction or eccentricity), the normal launch reached 181.5 s; that is not a realistic print claim.
+The design target is **at least 180 seconds (3 minutes) on the normal finger launch**. A preliminary closed mesh was evaluated with a local implementation matching `simulate.py`'s adaptive 6-DOF equations and the existing V1 P1S print corrections (including the 87 µm estimated centre-of-mass offset): **52.75 mm diameter × 25.78 mm high, 11.36 g CAD mass**. The four launch times were **169.9, 169.2, 126.9 and 155.9 s** (155.5 s mean). Under the same simulator, the pre1-V2 reference was 154.7 s mean. This is a small improvement, but **the 3-minute target has not been reached for the P1S estimate**. With a perfectly balanced ideal body (no print correction or eccentricity), the normal launch reached 181.5 s; that is not a realistic print claim. This preliminary comparison did not create the official `run_pre2-V2.bin`/`.json` files or open the live viewer; the repository's `simulate.py` viewer run is still outstanding.
 
 For the P1S, the starting print constraints remain PLA only, 100% concentric infill, concentric top/bottom surfaces, random seam, 0.24 mm layer height, tree supports, 5 mm brim, and slow outer-wall/infill speeds. These settings are starting constraints, not a claim that the new geometry has already been sliced or validated.
 
@@ -55,7 +55,7 @@ The underside follows the clearance cone from the tip, so all the mass sits as l
 
 1. Each generation makes random changes to the genes.
 2. Every child is spun in the full 6-DOF simulation (below) under 4 finger launches: gentle, normal, hard, and a weak twist.
-3. The reward is the average spin time over four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
+3. The reward gives 75% weight to the normal 4° finger launch and 25% to the mean over all four launches, using estimated as-printed mass, inertia and balance rather than the ideal CAD solid.
 4. The strategy learns from the ranking which kinds of change pay off and steers its next mutations that way.
 5. When it stops improving, it restarts. Restarts alternate between refining the champion and exploring from a random shape with a larger population.
 

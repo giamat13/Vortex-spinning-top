@@ -177,26 +177,41 @@ def tip_temp(H):
             '<mode value="SingleExtruder"/></plate></custom_gcodes_per_layer>')
 
 
-def export_3mf(mesh, path):
-    """Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS; bambu_project() then adds printer and process).
+def export_3mf(mesh, path, name=NAME):
+    """mesh: one solid, or a dict of parts (one object, a filament per part) in the print pose.
+    Plain 3MF plus Bambu/Orca per-object settings (BAMBU_PROCESS; bambu_project() then adds printer and process).
     Object 2 is a throw-away cooling pillar: a one-wall tube printed very slowly, so every tiny tip layer cools while the
     nozzle is away. It keeps extruding there: parking and waiting instead pulled strings off the printed tip."""
-    pillar = trimesh.creation.cylinder(radius=PILLAR_R, height=mesh.extents[2] + 0.6, sections=96)
-    pillar.apply_translation([0, 0, (mesh.extents[2] + 0.6) / 2])
-    objs = [(NAME, mesh, BAMBU_PROCESS, 128), ('cooling pillar - throw away', pillar, dict(BAMBU_PROCESS, **PILLAR_PROCESS), 128 + PILLAR_X)]
-    res, build, cfg = '', '', '<?xml version="1.0" encoding="UTF-8"?>\n<config>'
-    for i, (name, m, settings, x) in enumerate(objs, 1):
+    parts = mesh if isinstance(mesh, dict) else {name: mesh}
+    H = max(m.bounds[1, 2] for m in parts.values())
+    pillar = trimesh.creation.cylinder(radius=PILLAR_R, height=H + 0.6, sections=96)
+    pillar.apply_translation([0, 0, (H + 0.6) / 2])
+    res, build, cfg, ids = '', '', '<?xml version="1.0" encoding="UTF-8"?>\n<config>', 0
+
+    def add(n, m):
+        nonlocal res, ids
+        ids += 1
         v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in m.vertices)
         t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in m.faces)
-        res += f'<object id="{i}" type="model" name="{name}"><mesh><vertices>{v}</vertices><triangles>{t}</triangles></mesh></object>'
-        build += f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {x:.2f} 128 0"/>'
-        cfg += (f'<object id="{i}"><metadata key="name" value="{name}"/>'
-                + ''.join(f'<metadata key="{k}" value="{v}"/>' for k, v in settings.items()) +   # per-object: applies on any printer
-                f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part></object>')
+        res += f'<object id="{ids}" type="model" name="{n}"><mesh><vertices>{v}</vertices><triangles>{t}</triangles></mesh></object>'
+        return ids, f'<part id="{ids}" subtype="normal_part"><metadata key="name" value="{n}"/></part>'
+
+    for n, ps, settings, x in ((name, parts, BAMBU_PROCESS, 128),
+                               ('cooling pillar - throw away', {'pillar': pillar}, dict(BAMBU_PROCESS, **PILLAR_PROCESS), 128 + PILLAR_X)):
+        made = [add(n if len(ps) == 1 else pn, m) for pn, m in ps.items()]
+        top = made[0][0]
+        if len(made) > 1:
+            ids += 1; top = ids
+            comps = ''.join(f'<component objectid="{c}"/>' for c, _ in made)
+            res += f'<object id="{top}" type="model" name="{n}"><components>{comps}</components></object>'
+        build += f'<item objectid="{top}" transform="1 0 0 0 1 0 0 0 1 {x:.2f} 128 0"/>'
+        cfg += (f'<object id="{top}"><metadata key="name" value="{n}"/>'
+                + ''.join(f'<metadata key="{k}" value="{v}"/>' for k, v in settings.items())    # per-object: applies on any printer
+                + ''.join(p for _, p in made) + '</object>')
     cfg += '</config>'
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
              'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-             f'<metadata name="Title">{NAME}</metadata><metadata name="Designer">GIAMAT13</metadata>'
+             f'<metadata name="Title">{name}</metadata><metadata name="Designer">GIAMAT13</metadata>'
              f'<metadata name="License">MIT</metadata><resources>{res}</resources><build>{build}</build></model>')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -206,7 +221,7 @@ def export_3mf(mesh, path):
                    '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
         z.writestr('3D/3dmodel.model', model)
         z.writestr('Metadata/model_settings.config', cfg)
-        z.writestr(CUSTOM, tip_temp(mesh.extents[2]))
+        z.writestr(CUSTOM, tip_temp(H))
 
 
 # print settings for a balanced top (stored on the model by export_3mf); bambu_project() makes a full P1S project of it for printcheck.py

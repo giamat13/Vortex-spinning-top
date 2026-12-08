@@ -23,7 +23,7 @@ def shot(mesh, ax, elev, azim, zoom=None, center=(0, 0, 0)):
         c = np.array([center @ right, center @ up]); ax.set_xlim(c[0] - zoom, c[0] + zoom); ax.set_ylim(c[1] - zoom, c[1] + zoom)
     else: ax.autoscale_view()
 
-props = json.load(open('vortex_V1_props.json'))
+props = json.load(open('vortex_V2_props.json'))
 P = {k: dreidel.revolve(v) for k, v in dreidel.split_parts(design.profile(props['genome'])).items()}
 for name, word in dreidel.WORDS.items():
     rim, letters, _ = dreidel.engrave(P['rim'], word)
@@ -39,3 +39,9 @@ for name, word in dreidel.WORDS.items():
     for k in range(4): shot(mesh, axs[k], 0, -90 * k, zoom=3.2, center=np.array([31 * np.cos(-np.pi / 2 * k), 31 * np.sin(-np.pi / 2 * k), dreidel.Z0]))
     fig.subplots_adjust(0, 0, 1, 1, wspace=0); fig.savefig(f'store/{name}_letters.png', dpi=100, facecolor=fig.get_facecolor()); plt.close(fig)
     print(name)
+
+xy = np.array(design.profile(props['genome']).exterior.coords)
+fig, ax = plt.subplots(figsize=(12, 6), facecolor='#101820')
+for sx in (1, -1): ax.fill(sx * xy[:, 0], xy[:, 1], color='#40b3ff', lw=0)
+ax.set_aspect('equal'); ax.axis('off'); ax.set_title('Vortex V2, cross-section (61.9 x 29.2 mm)', color='white')
+fig.savefig('store/cross_section.png', dpi=110, facecolor=fig.get_facecolor())

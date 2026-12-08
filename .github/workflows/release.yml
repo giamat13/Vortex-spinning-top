@@ -19,6 +19,7 @@ jobs:
         run: |
           V=$(sed -n "s/^VERSION = '\([^']*\)'.*/\1/p" design.py)
           [ -n "$V" ] || { echo "no VERSION in design.py"; exit 1; }
+          [ -f HOLD_RELEASE ] && { echo "release of $V is on hold (delete HOLD_RELEASE to publish)"; exit 0; }
           if gh release view "$V" >/dev/null 2>&1; then echo "release $V already exists"; exit 0; fi
           case "$V" in pre*) KIND=--prerelease ;; *) KIND=--latest ;; esac
           ROW=$(grep -F "| $V |" README.md | head -1)

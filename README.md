@@ -17,7 +17,7 @@ Current version: **V2**, printed and tested: easy to spin, with a clean-printing
 
 Open `Vortex_V2.3mf` in Bambu Studio ("Open as project", set up for a P1S) and choose your PLA. All settings are inside: 0.28 mm layers, 100 % concentric infill, random seam, tree supports, 5 mm brim, 205 °C for the tip. Print the thin pillar beside the top too, and throw it away afterwards.
 
-The MakerWorld, Thingiverse and Printables pages still hold V1.
+For colour or Hanukkah letters, `python dreidel.py` writes `Vortex_V2_parts.3mf`, `_NGHP` and `_NGHSH` into `store/files/` (not printed yet); `python printers.py` makes them for other Bambu printers. The MakerWorld, Thingiverse and Printables pages still hold V1.
 
 ## How V2 was designed
 
@@ -113,11 +113,9 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre5-V2 | **188 s printed-model simulation** on the reference 4° launch (pre4-V2 on the same model: 188 s; measured 150 s by other hands); 148 s on the hard launch, 157 s on rough wood. Printed, user's launches: best 2:31 on smooth marble, 2:20 on metal, 2:06 on a different wooden table; comfort rated 10/10. | Same comfort; judged on the printed model; layer phase set by a 16.10 mm grip for a sharp printed tip; thin cooling pillar for a clean tip; 3.6 mm tip stick; concentric infill. 61.9 mm diameter, 12.1 g CAD. |
 | V2 | **151 s measured** (2:31 on smooth marble; 2:20 on metal, 2:06 on wood). | The pre5-V2 candidate, approved after the real print. Easy to spin (comfort 10/10), 7 mm grip, thin cooling pillar for a clean tip. 61.9 mm diameter, 12.1 g. |
 
-### Dreidel versions (part of V1, not printed)
+### Dreidel versions (V2, not printed)
 
-`Vortex_V1_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_V1_NGHSH.3mf` (נ ג ה ש, "... there") have four letters on the rim wall, one every 90 degrees, readable with the stem up. `dreidel.py` makes them. The plain V1 has no letters.
-To disturb the spin as little as possible, each letter is a separate part sitting 0.4 mm below the wall, so it shows as a shallow groove in one colour, and as a coloured letter in two. Only 0.012 g is left out (0.05 %), and the four letters have equal volume, so the centre of mass stays on the axis (under 2 µm). They were not printed: they are close enough to V1 that a print would add little (as-printed check: 155 to 157 s, like V1).
-The `store/` folder has the MakerWorld page text, pictures and the files.
+`Vortex_V2_NGHP.3mf` (נ ג ה פ, "a great miracle happened here") and `Vortex_V2_NGHSH.3mf` (נ ג ה ש, "... there") have four 3 mm letters on the rim wall, one every 90 degrees, readable with the grip up. Each letter is a separate part 0.4 mm below the wall; the four remove the same volume, so the centre of mass stays on the axis (under 2 µm). The `store/` folder has the page text and pictures.
 
 ## License
 

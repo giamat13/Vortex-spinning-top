@@ -6,7 +6,7 @@ import json, os, shutil, sys
 import design
 from design import BAMBU_SYS, bambu_preset, bambu_project
 
-MODELS = ['Vortex_V1_parts', 'Vortex_V1_NGHP', 'Vortex_V1_NGHSH']
+MODELS = ['Vortex_V2', 'Vortex_V2_parts', 'Vortex_V2_NGHP', 'Vortex_V2_NGHSH']
 OUT = 'store/files/printers'
 
 
@@ -45,8 +45,9 @@ def stl_files(out='store/files/stl'):
             if mesh is None: continue
             v = np.array([[float(x.get(k)) for k in 'xyz'] for x in mesh.iterfind('.//m:vertex', ns)])
             f = np.array([[int(t.get(k)) for k in ('v1', 'v2', 'v3')] for t in mesh.iterfind('.//m:triangle', ns)])
+            if 'pillar' in o.get('name'): continue
             parts[o.get('name')] = trimesh.Trimesh(v, f, process=False)
         trimesh.util.concatenate(list(parts.values())).export(f'{out}/{model}_all.stl')
-        if model == 'Vortex_V1_parts':
-            for k, m in parts.items(): m.export(f'{out}/Vortex_V1_{k}.stl')
+        if model == 'Vortex_V2_parts':
+            for k, m in parts.items(): m.export(f'{out}/Vortex_V2_{k}.stl')
         print(model, list(parts), flush=True)

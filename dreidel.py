@@ -1,10 +1,10 @@
-"""Dreidel variants of Vortex V1: four Hebrew letters engraved in the rim wall, one every 90 degrees.
+"""Dreidel variants of Vortex V2: four Hebrew letters engraved in the rim wall, one every 90 degrees.
 NGHP (nun gimel he pe, "a great miracle happened here") and NGHSH (... shin, "... there").
 Each letter's depth is scaled so all four have the same volume; 
 (so they can be printed in another colour). Parts: stem, disc, rim, letters.
-Run: python dreidel.py  -> Vortex_<TAG>_<name>.3mf  (TAG below; same solid as V1)
+Run: python dreidel.py  -> store/files/Vortex_<TAG>_<name>.3mf  (TAG below; same solid as V2)
 """
-import json, sys, zipfile
+import json, shutil, os
 import numpy as np, trimesh
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
@@ -13,8 +13,8 @@ from shapely.affinity import scale, translate
 import design
 from simulate import spin_test
 
-TAG, FONT, H, DEPTH, REC, Z0 = 'V1', 'C:/Windows/Fonts/arialbd.ttf', 3.8, 0.9, 0.4, 9.3   # letter height, depth, recess of the letter surface, wall mid-height (mm)
-STEM_Z, STEM_R, RIM_R = 4.6, 2.5, 14.5                  # stem = column above the disc; rim = beyond this radius (mm)
+TAG, FONT, H, DEPTH, REC, Z0 = 'V2', 'C:/Windows/Fonts/arialbd.ttf', 3.0, 0.9, 0.4, 9.4   # letter height, depth, recess of the letter surface, wall mid-height (mm)
+STEM_Z, STEM_R, RIM_R = 8.0, 3.6, 22.0                  # stem = column above the disc; rim = beyond this radius (mm)
 WORDS = {'NGHP': 'נגהפ', 'NGHSH': 'נגהש'}
 
 
@@ -42,10 +42,12 @@ def cutter(poly, k, depth, R, top=2.0):
 def revolve(poly):
     """Solid of revolution of a profile polygon (r, z); parts that share an edge get identical vertices."""
     xy = np.array(poly.exterior.coords)[:-1]
-    on = xy[:, 0] < 1e-9
-    if on.any():                                                   # touches the axis: open path from axis to axis
-        n = len(xy); s = next(i for i in range(n) if on[i] and not on[(i + 1) % n])
-        xy = np.roll(xy, -s, 0); xy = xy[:np.flatnonzero(on[np.roll(np.arange(n), -s)][1:])[0] + 2]
+    on = xy[:, 0] < 1e-3                                           # the union leaves hair-wide notches on the axis
+    if on.any():                                                   # touches the axis: the longest off-axis run, axis to axis
+        n = len(xy); xy = np.roll(xy, -np.flatnonzero(on)[0], 0); on = xy[:, 0] < 1e-3
+        edges = np.flatnonzero(np.diff(np.r_[on, True].astype(int)))
+        s, e = max(zip(edges[::2], edges[1::2]), key=lambda se: se[1] - se[0])
+        xy = np.r_[xy, xy[:1]][s:e + 2].copy(); xy[[0, -1], 0] = 0
     else:
         xy = np.r_[xy, xy[:1]]
     m = trimesh.creation.revolve(xy, sections=256)
@@ -76,47 +78,29 @@ def engrave(rim, word):
 
 
 def export_parts(parts, path, name):
-    """One 3MF, one object made of several parts (volumes) with the print settings on the object, for any printer.
-    Each part can be given its own filament colour in the slicer."""
+    """One 3MF with one object made of several parts (each can get its own filament), with the same pillar,
+    tip temperature and P1S project as the single-part top."""
     for m in parts.values():                                         # print pose: stem on the bed, tip up (as design.finalize)
         m.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
     zmin = min(m.bounds[0, 2] for m in parts.values())
-    res, comps, cfg = '', '', ''
-    for i, (pn, m) in enumerate(parts.items(), 1):
-        v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c - zmin:.4f}"/>' for a, b, c in m.vertices)
-        t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in m.faces)
-        res += f'<object id="{i}" type="model" name="{pn}"><mesh><vertices>{v}</vertices><triangles>{t}</triangles></mesh></object>'
-        comps += f'<component objectid="{i}"/>'
-        cfg += f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{pn}"/></part>'
-    n = len(parts) + 1
-    model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
-             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-             f'<metadata name="Title">{name}</metadata><metadata name="Designer">GIAMAT13</metadata><metadata name="License">MIT</metadata>'
-             f'<resources>{res}<object id="{n}" type="model" name="{name}"><components>{comps}</components></object></resources>'
-             f'<build><item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 128 128 0"/></build></model>')
-    conf = (f'<?xml version="1.0" encoding="UTF-8"?>\n<config><object id="{n}"><metadata key="name" value="{name}"/>'
-            + ''.join(f'<metadata key="{k}" value="{v}"/>' for k, v in design.BAMBU_PROCESS.items()) + cfg + '</object></config>')
-    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-                   '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
-        z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                   '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
-        z.writestr('3D/3dmodel.model', model)
-        z.writestr('Metadata/model_settings.config', conf)
+    for m in parts.values(): m.apply_translation([0, 0, -zmin])
+    design.export_3mf(parts, path, name)
+    design.bambu_project(path)
 
 
 if __name__ == '__main__':
-    props = json.load(open('vortex_V1_props.json'))
+    props = json.load(open('vortex_V2_props.json'))
     P = split_parts(design.profile(props['genome']))
     P = {k: revolve(v) for k, v in P.items()}
     whole = trimesh.util.concatenate(list(P.values()))
-    print('V1 parts', {k: round(m.volume * design.RHO * 1e-6, 2) for k, m in P.items()}, 'g; total', round(whole.volume * design.RHO * 1e-6, 2), 'g; design', round(props['m'] * 1e3, 2))
-    export_parts({k: m.copy() for k, m in P.items()}, f'Vortex_V1_parts.3mf', 'Vortex V1')
+    print('V2 parts', {k: round(m.volume * design.RHO * 1e-6, 2) for k, m in P.items()}, 'g; total', round(whole.volume * design.RHO * 1e-6, 2), 'g; design', round(props['m'] * 1e3, 2))
+    os.makedirs('store/files', exist_ok=True)
+    shutil.copy('Vortex_V2.3mf', 'store/files/Vortex_V2.3mf')
+    export_parts({k: m.copy() for k, m in P.items()}, f'store/files/Vortex_V2_parts.3mf', 'Vortex V2')
     for name, word in WORDS.items():
         rim, letters, depth = engrave(P['rim'], word)
         parts = {**{k: m.copy() for k, m in P.items() if k != 'rim'}, 'rim': rim, 'letters': letters}
         full = trimesh.util.concatenate(list(parts.values()))
         dm = (whole.volume - full.volume) * design.RHO * 1e-6            # grams left out: the groove above each letter part
         print(f"{name}: depths {np.round(depth, 2)} mm, letters {letters.volume * design.RHO * 1e-6:.3f} g, groove {dm:.4f} g, CM off axis {np.hypot(*full.center_mass[:2]) * 1e3:.1f} um")
-        export_parts(parts, f'Vortex_{TAG}_{name}.3mf', f'Vortex {TAG} {name}')
+        export_parts(parts, f'store/files/Vortex_{TAG}_{name}.3mf', f'Vortex {TAG} {name}')

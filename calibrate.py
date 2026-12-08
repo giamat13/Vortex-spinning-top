@@ -4,7 +4,7 @@ Data: spin times measured by hand with a finger launch (normal launch, wooden ta
   old top  (first top, perfectly modelled as an ideal body): 2:22 = 142 s
   Vortex V1 (as printed: mass and balance from the G-code):  2:35 = 155 s
   Vortex pre4-V2 (as printed, rough wooden table, another launcher): 2:30 = 150 s  (smooth marble 2:43; same launcher: V1 2:20 on marble)
-  Vortex pre5-V2 (user's launches, a different wooden table; not in the fit): wood 1:58, 1:57 (tilted), 2:06;
+  Vortex V2 (printed as pre5-V2; user's launches, a different wooden table; not in the fit): wood 1:58, 1:57 (tilted), 2:06;
       smooth marble (type 1) 2:08, 2:18, 2:31, 1:59; rougher marble (type 2) 1:40, 1:39 (dirtier spot); smooth clean metal 2:20
 Run: python calibrate.py   -> prints AIR_SCALE and PIVOT_SCALE to put in design.py
 """

@@ -11,7 +11,7 @@ import numpy as np, shapely, trimesh
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-VERSION = 'pre5-V2'
+VERSION = 'V2'
 NAME = f'Vortex {VERSION}'
 RHO = 1240 * 0.98            # kg/m^3, PLA printed at 100% infill
 RHO_AIR, NU = 1.2, 1.5e-5    # air at 20 C

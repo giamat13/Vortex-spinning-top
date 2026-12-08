@@ -14,6 +14,6 @@
  "wc": 18.252708542830607,
  "e": 1.5e-05,
  "tip_r": 0.00026,
- "name": "Vortex pre5-V2 \u2014 as-printed P1S estimate",
- "mesh": "vortex_pre5-V2_mesh.bin"
+ "name": "Vortex V2 \u2014 as-printed P1S estimate",
+ "mesh": "vortex_V2_mesh.bin"
 }

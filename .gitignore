@@ -9,3 +9,4 @@ __pycache__/
 *.tmp
 store/files/
 *_printed_mesh.bin
+*_tip-test.3mf

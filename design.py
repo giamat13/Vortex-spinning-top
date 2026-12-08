@@ -212,7 +212,7 @@ def export_3mf(mesh, path):
 # print settings for a balanced top (stored on the model by export_3mf); bambu_project() makes a full P1S project of it for printcheck.py
 BAMBU_EXE = r'C:\Program Files\Bambu Studio\bambu-studio.exe'
 BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system', 'BBL')
-TIP_WAIT = 8                 # s, cooling pause before each tip layer
+TIP_WAIT = 20                # s, cooling pause before each tip layer (thermal simulation: 8 s is enough only if the fan reaches the tip)
 PAUSES = 'Metadata/custom_gcode_per_layer.xml'
 BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
 BAMBU_PROCESS = {
@@ -271,6 +271,20 @@ def bambu_project(path, presets=None):
     return True
 
 
+def tip_test(mesh, path):
+    """Small test print of the real tip (print-oriented mesh) on a 5 mm pedestal: same layer positions, settings and pauses."""
+    H, lh = mesh.extents[2], float(BAMBU_PROCESS['layer_height'])
+    down = lh * round((H - TIP_STICK - 5.6) / lh)       # whole layers
+    def cyl(z0, z1):
+        c = trimesh.creation.cylinder(radius=5, height=z1 - z0, sections=96); c.apply_translation([0, 0, (z0 + z1) / 2]); return c
+    tip = trimesh.boolean.intersection([mesh, cyl(H - TIP_STICK - 0.5, H + 1)])
+    tip.apply_translation([0, 0, -down])
+    piece = trimesh.boolean.union([cyl(0, H - TIP_STICK - down - 0.2), tip])
+    assert piece.is_watertight and len(piece.split()) == 1, 'tip test piece is not one solid'
+    export_3mf(piece, path)
+    bambu_project(path)
+
+
 def finalize(g, name, prefix, threemf=None):
     """Exact props from the final mesh; writes <prefix>_props.json, _mesh.bin, _preview.stl and the 3MF."""
     d = evaluate(g, step=0.05)
@@ -293,4 +307,5 @@ def finalize(g, name, prefix, threemf=None):
         mesh.apply_translation([0, 0, -mesh.bounds[0, 2]])
         export_3mf(mesh, threemf)
         bambu_project(threemf)         # full P1S project: the Bambu Studio GUI dropped the model-only settings
+        tip_test(mesh, threemf.replace('.3mf', '_tip-test.3mf'))
     return d

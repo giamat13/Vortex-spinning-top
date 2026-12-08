@@ -45,7 +45,7 @@ pre5-V2 aims to be as easy to spin as pre4-V2 and to hold up on a rough wooden t
 **What is new:**
 - **The printed model** ([below](#the-printed-model)): the design is now judged on the top rebuilt from the G-code, not on the CAD solid. It showed that where the layers fall matters by up to 13 s.
 - **Layer phase:** the grip is 16.10 mm instead of 16.00 mm, so the last layer of the tip is a small dot (a 0.25 mm tip, not 0.48 mm) and the layer steps lower the rim clearance only to 12.6° (12.0° at 16.00 mm). The good window is 16.07 to 16.14 mm; the middle was chosen.
-- **Cooling pauses:** before each of the last 4 mm of layers the nozzle parks aside for 8 s, so the tiny tip layers cool before the next one. It is stored in the 3MF as custom G-code per layer and uses no filament. A tip printed hot comes out soft and rounded.
+- **Cooling pauses:** before each of the last 4 mm of layers the nozzle parks aside for 20 s, so the tiny tip layers cool before the next one. It is stored in the 3MF as custom G-code per layer and uses no filament. The 20 s come from a thermal simulation of the sliced file ([BBSThermal](https://github.com/MIN2Code/BBSThermal-simulation-plugin), uncalibrated). A tip printed hot comes out soft and rounded.
 - **Thicker tip stick:** 3.6 mm (pre4-V2: 2.8 mm).
 - **Concentric infill again:** the switch to zig-zag in pre4-V2 rested on a bug in `printcheck.py` (it counted the filament pushed back after every retraction as printed plastic, about 10 % of the mass, at the seam points). Fixed; on the printed model both patterns balance the same.
 - **Shape:** 61.9 mm diameter, 12.1 g CAD, 12.3 g printed. It is almost the pre4-V2 shape: the hand search found only +0.3 s more.

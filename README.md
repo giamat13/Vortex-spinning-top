@@ -5,6 +5,8 @@ It is printed in PLA only (no metal parts), spun by hand, and the shape is optim
 
 Current version: **V2**, printed and tested: easy to spin, with a clean-printing tip. See [Versions](#versions).
 
+![Cross-section of Vortex V2](docs/vortex_V2.png)
+
 | | Vortex V2 |
 |---|---|
 | **Measured spin time (real print, P1S, finger launch)** | **2:42 on smooth marble**, 2:20 on smooth metal, 2:06 on wood (V1 by the same hands on marble: 2:20) |

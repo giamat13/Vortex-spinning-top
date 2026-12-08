@@ -214,9 +214,9 @@ BAMBU_EXE = r'C:\Program Files\Bambu Studio\bambu-studio.exe'
 BAMBU_SYS = os.path.join(os.environ.get('APPDATA', ''), 'BambuStudio', 'system', 'BBL')
 TIP_NOZZLE = 205             # C, nozzle temperature for the tip layers
 CUSTOM = 'Metadata/custom_gcode_per_layer.xml'
-PILLAR_R, PILLAR_X = 6.0, 45.0   # mm, cooling pillar radius and distance from the top's axis
+PILLAR_R, PILLAR_X = 3.0, 45.0   # mm, cooling pillar radius and distance from the top's axis
 PILLAR_PROCESS = dict(enable_support='0', wall_loops='1', sparse_infill_density='0%', top_shell_layers='0', bottom_shell_layers='0',
-                      outer_wall_speed='4', initial_layer_speed='10')   # ~9 s per layer, ~0.6 g
+                      outer_wall_speed='2', initial_layer_speed='10')    # ~9 s per layer, ~0.3 g
 BAMBU_PRESETS = dict(machine='Bambu Lab P1S 0.4 nozzle', process='0.16mm Optimal @BBL X1C', filament='Bambu PLA Basic @BBL X1C')
 BAMBU_PROCESS = {
     'sparse_infill_density': '100%',                     # the spin time depends on a heavy rim

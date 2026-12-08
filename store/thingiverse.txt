@@ -32,7 +32,7 @@ HOW TO SPIN: hold the grip between thumb and finger, twist and let go on a smoot
 
 Open source (MIT): https://github.com/giamat13/Vortex-spinning-top
 
-V1 page on MakerWorld: https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top
+V1 page on MakerWorld (to update): https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top
 
 TAGS
 spinning top, top, toy, fidget, physics, pla, dreidel, hanukkah
@@ -50,5 +50,5 @@ FILES TO UPLOAD (in this order)
 4. store\files\Vortex_V2_NGHSH.3mf
 5. store\files\stl\
 
-IMAGES
-New photos of the real V2 (see store\photos_needed.md). Do not use the V1 photos in store\photos.
+IMAGES (store\photos\V2)
+photo_1.jpg (main: standing), photo_2.jpg (top view), photo_3.jpg (spinning)

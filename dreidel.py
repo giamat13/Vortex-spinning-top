@@ -85,6 +85,11 @@ def export_parts(parts, path, name):
     zmin = min(m.bounds[0, 2] for m in parts.values())
     for m in parts.values(): m.apply_translation([0, 0, -zmin])
     design.export_3mf(parts, path, name)
+    os.makedirs('store/files/stl', exist_ok=True)                     # for other slicers (no pillar)
+    tag = os.path.basename(path)[:-4]
+    trimesh.util.concatenate(list(parts.values())).export(f'store/files/stl/{tag}_all.stl')
+    if tag.endswith('_parts'):
+        for k, m in parts.items(): m.export(f'store/files/stl/Vortex_{TAG}_{k}.stl')
     design.bambu_project(path)
 
 

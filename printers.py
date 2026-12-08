@@ -19,10 +19,12 @@ def presets(machine):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
+    import ctypes; ctypes.windll.kernel32.SetErrorMode(0x8003)   # no Windows error boxes from the Bambu command line (children inherit this)
     machines = sorted(n[:-5] for n in os.listdir(os.path.join(BAMBU_SYS, 'machine')) if n.endswith('0.4 nozzle.json') and 'template' not in n)
     for mach in machines:
         try: p = presets(mach)
         except StopIteration: print('no PLA preset for', mach); continue
+        if len(bambu_preset('machine', mach).get('nozzle_diameter', [0])) > 1: print('skipped (two nozzles, the command line fails):', mach); continue
         tag = mach.replace('Bambu Lab ', '').replace(' 0.4 nozzle', '').replace(' ', '')
         for model in MODELS:
             src = f'store/files/{model}.3mf'

@@ -7,7 +7,7 @@ Current version: **V2**, printed and tested: easy to spin, with a clean-printing
 
 | | Vortex V2 |
 |---|---|
-| **Measured spin time (real print, P1S, finger launch)** | **2:31 on smooth marble**, 2:20 on smooth metal, 2:06 on wood (V1 by the same hands on marble: 2:20) |
+| **Measured spin time (real print, P1S, finger launch)** | **2:37 on smooth marble**, 2:20 on smooth metal, 2:06 on wood (V1 by the same hands on marble: 2:20) |
 | Comfort of the launch (user's rating) | 10/10 |
 | Simulated, as printed, practised launch | 188 s; 148 s on a hard launch |
 | Diameter × height | 61.9 × 29.2 mm |
@@ -111,7 +111,7 @@ Each new version is published automatically on GitHub Releases with its 3MF: can
 | pre3-V2 | **170.9 s final-mesh simulated estimate** on the normal 4° launch; 142.5 s on the hard 8° launch (pre2-V2: 130.6 s); 160.7 s mean over four launches. Not physically printed. | Easy to spin (issue #1): 7 mm hollow grip, 16 mm long; tip on a 4 mm stick; body touches the table at 13.5° instead of 12°; 1.2 mm inner disc. 62.6 mm diameter, 13.3 g CAD. |
 | pre4-V2 | **150 s measured** (2:30, rough wooden table; 163 s on smooth marble). Predicted before printing: 168.0 s. | Same comfort as pre3-V2; zig-zag infill and 0.28 mm layers halve the print imbalance; 60.3 mm diameter, 12.5 g CAD. |
 | pre5-V2 | **188 s printed-model simulation** on the reference 4° launch (pre4-V2 on the same model: 188 s; measured 150 s by other hands); 148 s on the hard launch, 157 s on rough wood. Printed, user's launches: best 2:31 on smooth marble, 2:20 on metal, 2:06 on a different wooden table; comfort rated 10/10. | Same comfort; judged on the printed model; layer phase set by a 16.10 mm grip for a sharp printed tip; thin cooling pillar for a clean tip; 3.6 mm tip stick; concentric infill. 61.9 mm diameter, 12.1 g CAD. |
-| V2 | **151 s measured** (2:31 on smooth marble; 2:20 on metal, 2:06 on wood). | The pre5-V2 candidate, approved after the real print. Easy to spin (comfort 10/10), 7 mm grip, thin cooling pillar for a clean tip. 61.9 mm diameter, 12.1 g. |
+| V2 | **157 s measured** (2:37 on smooth marble; 2:20 on metal, 2:06 on wood). | The pre5-V2 candidate, approved after the real print. Easy to spin (comfort 10/10), 7 mm grip, thin cooling pillar for a clean tip. 61.9 mm diameter, 12.1 g. |
 
 ### Dreidel versions (V2, not printed)
 

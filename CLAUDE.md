@@ -12,7 +12,7 @@
 - When work starts on a new candidate (`preN-VM`), delete every file of earlier versions and candidates in the same change: 3MF, props, mesh, seed, evo state, simulation reports and version-specific workflows. They are kept only in git history (for example `git show main:vortex_pre2-V2_props.json`). The folder holds the current version only.
 - A `preN-VM` candidate is frozen only after its commit is on `main` (or it has otherwise been explicitly released/tagged as a frozen artifact). Commits that exist only on a secondary working branch remain editable: continue refining that same `preN-VM` name and branch; do not increment N merely because a commit was made on that branch. Once the candidate is merged/committed to `main`, treat it as frozen. If work must continue after that point, use the next `preN+1-VM` candidate.
 - Releases are automatic (`.github/workflows/release.yml`): a push to main whose `VERSION` has no release yet creates one, as a GitHub pre-release for `preN-VM` and a full release for `VM`, with the 3MF attached. So the README versions table row for a new version must exist before that push.
-- Measured on real prints (finger launch): the first top 2:22 (142 s), Vortex V1 2:35 (155 s), V2 (user's launches) 2:37 on smooth marble. The simulation is calibrated to them (`AIR_SCALE`, `PIVOT_SCALE` in design.py, fitted by `calibrate.py`). Add every new real print to `calibrate.py` and refit.
+- Measured on real prints (finger launch): the first top 2:22 (142 s), Vortex V1 2:35 (155 s), V2 (user's launches) 2:42 on smooth marble. The simulation is calibrated to them (`AIR_SCALE`, `PIVOT_SCALE` in design.py, fitted by `calibrate.py`). Add every new real print to `calibrate.py` and refit.
 
 ## Simulation and naming rules
 

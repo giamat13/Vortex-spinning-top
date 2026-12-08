@@ -24,4 +24,4 @@ Per slicer:
 - **Cura:** Infill pattern "Concentric", Z seam alignment "Random", Supports "Tree", Build plate adhesion "Brim" 5 mm.
 - **Colour (several parts):** load the separate STL files (`stem`, `disc`, `rim`, plus `letters` in the dreidel version) as one object, then give each part its own filament.
 
-Check after printing: the stem is straight, the tip is a small round bump, and the top spins without a wobble. Each print differs a little, so spin it a few times. The real V2 print spun 2:37 on smooth marble.
+Check after printing: the stem is straight, the tip is a small round bump, and the top spins without a wobble. Each print differs a little, so spin it a few times. The real V2 print spun 2:42 on smooth marble.

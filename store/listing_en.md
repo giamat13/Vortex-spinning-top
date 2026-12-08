@@ -2,7 +2,7 @@
 
 **Title:** Vortex V2: an easy-to-spin, long-spinning 3D-printed top (PLA only)
 
-**Summary:** 2:37 spin on a real print, spun by hand, with a comfortable long grip. PLA only.
+**Summary:** 2:42 spin on a real print, spun by hand, with a comfortable long grip. PLA only.
 
 **Category:** Toys & Games (also: Hanukkah, Dreidel)
 
@@ -13,7 +13,7 @@
 Vortex is a spinning top with one goal: spin for a long time, and be easy to spin. It is spun with your fingers.
 
 RESULT
-- Real print on a Bambu Lab P1S, spun by hand: 2:37 on smooth marble, 2:20 on smooth metal, 2:06 on wood. By the same hands V1 gave 2:20 on marble.
+- Real print on a Bambu Lab P1S, spun by hand: 2:42 on smooth marble, 2:20 on smooth metal, 2:06 on wood. By the same hands V1 gave 2:20 on marble.
 - Much easier to spin than V1: a long, thick finger grip
 - 61.9 x 29.2 mm, about 12.3 g (about half of V1's plastic)
 - PLA only, no metal parts

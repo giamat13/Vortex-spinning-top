@@ -1,7 +1,7 @@
 Print Profile Description: NGHP
 -------------------------------
-Vortex V2 dreidel "a great miracle happened here" (nun, gimel, he, pe). Same settings as V2: PLA, 0.28 mm layers, 100 % concentric infill, tree supports, 5 mm brim, plus the thin cooling pillar (throw it away). The letters are a separate part for a second colour. Not printed.
+The Vortex V2 record is 2:42 by hand (plain version)! Vortex V2 dreidel "a great miracle happened here" (nun, gimel, he, pe). Same settings as V2: PLA, 0.28 mm layers, 100 % concentric infill, tree supports, 5 mm brim, plus the thin cooling pillar (throw it away). The letters are a separate part for a second colour. Not printed.
 
 Print Profile Description: NGHSH
 --------------------------------
-Vortex V2 dreidel "a great miracle happened there" (nun, gimel, he, shin). Same settings as V2: PLA, 0.28 mm layers, 100 % concentric infill, tree supports, 5 mm brim, plus the thin cooling pillar (throw it away). The letters are a separate part for a second colour. Not printed.
+The Vortex V2 record is 2:42 by hand (plain version)! Vortex V2 dreidel "a great miracle happened there" (nun, gimel, he, shin). Same settings as V2: PLA, 0.28 mm layers, 100 % concentric infill, tree supports, 5 mm brim, plus the thin cooling pillar (throw it away). The letters are a separate part for a second colour. Not printed.

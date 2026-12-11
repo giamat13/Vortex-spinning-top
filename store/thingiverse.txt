@@ -1,8 +1,8 @@
 THING NAME
-Vortex V2 - easy to spin, long spinning 3D printed top
+Vortex V2 - spins 2:42! Easy-to-spin 3D printed top
 
 SUMMARY
-PLA spinning top with a comfortable grip. 2:42 spin time on a real print, spun by hand.
+Our record: 2:42 on a real print, spun by hand! PLA spinning top with a comfortable grip.
 
 DESCRIPTION
 Vortex is a spinning top with one goal: spin for a long time, and be easy to spin. It is spun with your fingers.
@@ -32,7 +32,6 @@ HOW TO SPIN: hold the grip between thumb and finger, twist and let go on a smoot
 
 Open source (MIT): https://github.com/giamat13/Vortex-spinning-top
 
-V1 page on MakerWorld (to update): https://makerworld.com/en/models/3761677-vortex-v1-longest-spinning-3d-printed-top
 
 TAGS
 spinning top, top, toy, fidget, physics, pla, dreidel, hanukkah
@@ -51,4 +50,4 @@ FILES TO UPLOAD (in this order)
 5. store\files\stl\
 
 IMAGES (store\photos\V2)
-photo_1.jpg (main: standing), photo_2.jpg (top view), photo_3.jpg (spinning)
+photo_1.jpg (main: standing), photo_2.jpg (top view), photo_3.jpg (spinning), dreidel_1.jpg and dreidel_2.jpg (dreidel renders, for both NGHP and NGHSH)

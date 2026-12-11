@@ -1,8 +1,8 @@
 # Printables description (English)
 
-Title: Vortex V2: an easy-to-spin, long-spinning 3D-printed top (PLA only)
+Title: Vortex V2: spins 2:42! Easy-to-spin 3D-printed top (PLA)
 
-Summary: 2:42 on a real print, spun by hand, with a comfortable long grip. PLA only.
+Summary: Our record: 2:42 on a real print, spun by hand, with a comfortable long grip. PLA only.
 
 Vortex is a spinning top with one goal: spin for a long time, and be easy to spin. It is spun with your fingers.
 

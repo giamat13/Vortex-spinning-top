@@ -1,3 +1,5 @@
+OUR RECORD: 2:42! A real print, spun by hand on smooth marble.
+
 Vortex is a spinning top with one goal: spin for a long time, and be easy to spin. It is spun with your fingers.
 
 RESULT
@@ -8,7 +10,7 @@ RESULT
 
 PRINT SETTINGS (already in the 3MF)
 - PLA, 0.28 mm layers, 100 % concentric infill, random seam
-- Tree supports, 5 mm brim, slow speeds, nozzle 205 C for the tip
+- Tree supports, 5 mm brim, slow speeds, nozzle 205 C for the tip (MakerWorld removes this: add M104 S205 at 25.4 mm in Bambu Studio)
 - Printed with the grip on the plate and the tip up
 - A thin pillar prints beside the top: it lets the tiny tip cool. Throw it away afterwards. Do not remove it
 

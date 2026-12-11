@@ -20,3 +20,10 @@
 - Before saying a viewer is open, check that the run has frames (the `.bin` is not just a few frames) and that the mesh is a closed solid of the right height. A run that falls in the first 0.1 s shows nothing; use a launch tilt where the top spins, and say which tilt was used.
 - Never overwrite or delete a run or props file that is not yours to remove without the user's confirmation.
 - Untracked data files (for example `C_profile.csv`, `eitan_variants.json`) are not committed unless the user asks.
+
+## Store photos
+
+- Store photos are edited the same way as the V1 photos (`store_photos.py`), not by hand: cut the top out of the photo, white balance it so the top is white, put it on the plain grey backdrop with a soft shadow, and on the spinning photo add a stopwatch with the measured time. The title is `Vortex <VM>`, and the label gives the printed size and weight. Output is `store/photos/<VM>/photo_1..3.jpg` at 1600×1200.
+- Keep the raw photos in `store/photos/<VM>/raw/`. For a new version, copy `store_photos_V2.py` to `store_photos_<VM>.py` and set its raw folder, crop boxes and labels; do not change the older scripts.
+- Check the result at small size and at full size on the rim; a piece of table left on the edge is a fail.
+- Dreidel pictures: one set for both NGHP and NGHSH, so the 4th letter must not be visible (`store_letters_V2.py` renders them in Blender and fails if the two files differ). Close Blender when done.
